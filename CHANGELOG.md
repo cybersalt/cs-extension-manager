@@ -19,13 +19,13 @@ Ideas from Tim's live stream, 25 November 2026.
 - **A Pro extension linked on its own screen counts as linked.** The Health Check said "no download ID" for a Pro extension that was linked through its own "Link your account" screen whenever the manager itself wasn't activated. It now asks cybersalt.com whether the ID on each extension's update site works for that extension (once a day, and never shown as a problem when cybersalt.com can't be reached).
 - **"Add the download ID" no longer replaces an extension's own link.** It used to put the manager's ID on every Cybersalt update site, over an extension's own working one, and deactivating the manager took every ID off, its own included. An ID that works for its extension is now left alone, and one we know nothing about isn't touched.
 - Updates and repairs of a Pro extension download with that extension's own ID when it has one.
+- **History: a filter for every column.** New From date / To date (whole days in your own time zone), Version (the version before or after, so "1.2" finds 1.2.0 and 1.2.10), Message contains, and Took at least / at most (milliseconds). A date that isn't a real date is dropped instead of breaking the screen.
 
 ### 🔍 Security
 - New site registrations use 64 random bits in their installation id (was 24), like the other Cybersalt extensions; that part is the download ID's only secret. Existing ids are kept.
 
 ### 🧰 Behind the scenes
 - The build checks now run on every branch pushed to GitHub, and the Joomla Brain guide the project follows is up to date.
-
 ## [0.1.2] - 2026-11-19
 
 ### 🔧 Improvements

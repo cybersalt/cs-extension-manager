@@ -84,6 +84,68 @@
             <option value="7d">COM_CSEXTENSIONMANAGER_FILTER_SINCE_7D</option>
             <option value="30d">COM_CSEXTENSIONMANAGER_FILTER_SINCE_30D</option>
         </field>
+
+        <!-- Dates in the admin's own time zone; LogsModel converts to UTC. -->
+        <field
+            name="created_from"
+            type="calendar"
+            label="COM_CSEXTENSIONMANAGER_FILTER_DATE_FROM"
+            hint="COM_CSEXTENSIONMANAGER_FILTER_DATE_FROM"
+            format="%Y-%m-%d"
+            translateformat="false"
+            showtime="false"
+            onchange="this.form.submit();"
+        />
+
+        <field
+            name="created_to"
+            type="calendar"
+            label="COM_CSEXTENSIONMANAGER_FILTER_DATE_TO"
+            hint="COM_CSEXTENSIONMANAGER_FILTER_DATE_TO"
+            format="%Y-%m-%d"
+            translateformat="false"
+            showtime="false"
+            onchange="this.form.submit();"
+        />
+
+        <!-- Matches the version before or after (the Version column shows both). -->
+        <field
+            name="version"
+            type="text"
+            label="COM_CSEXTENSIONMANAGER_FILTER_VERSION"
+            hint="COM_CSEXTENSIONMANAGER_FILTER_VERSION"
+            maxlength="50"
+            onchange="this.form.submit();"
+        />
+
+        <field
+            name="message"
+            type="text"
+            label="COM_CSEXTENSIONMANAGER_FILTER_MESSAGE"
+            hint="COM_CSEXTENSIONMANAGER_FILTER_MESSAGE"
+            maxlength="200"
+            onchange="this.form.submit();"
+        />
+
+        <field
+            name="elapsed_min"
+            type="number"
+            label="COM_CSEXTENSIONMANAGER_FILTER_ELAPSED_MIN"
+            hint="COM_CSEXTENSIONMANAGER_FILTER_ELAPSED_MIN"
+            min="0"
+            step="1"
+            onchange="this.form.submit();"
+        />
+
+        <field
+            name="elapsed_max"
+            type="number"
+            label="COM_CSEXTENSIONMANAGER_FILTER_ELAPSED_MAX"
+            hint="COM_CSEXTENSIONMANAGER_FILTER_ELAPSED_MAX"
+            min="0"
+            step="1"
+            onchange="this.form.submit();"
+        />
     </fields>
 
     <fields name="list">

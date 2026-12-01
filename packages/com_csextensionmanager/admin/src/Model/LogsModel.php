@@ -53,6 +53,7 @@ final class LogsModel extends ListModel
                 'user', 'u.name',
                 // Filter-only keys
                 'since', 'element', 'user_id', 'trigger',
+                'created_from', 'created_to', 'version', 'message', 'elapsed_min', 'elapsed_max',
             ];
         }
 
@@ -70,6 +71,27 @@ final class LogsModel extends ListModel
     protected function populateState($ordering = 'a.created', $direction = 'DESC')
     {
         parent::populateState($ordering, $direction);
+
+        // Joomla's calendar field throws on a value that isn't a date, and
+        // the filter is kept in the session, so a mistyped date would break
+        // the History screen until the filters were cleared. Drop it instead.
+        $app     = Factory::getApplication();
+        $filters = (array) $app->getUserState($this->context . '.filter', []);
+        $changed = false;
+
+        foreach (['created_from', 'created_to'] as $key) {
+            $value = (string) ($filters[$key] ?? '');
+
+            if ($value !== '' && self::dayStartUtc($value) === null) {
+                $filters[$key] = '';
+                $changed       = true;
+                $this->setState('filter.' . $key, '');
+            }
+        }
+
+        if ($changed) {
+            $app->setUserState($this->context . '.filter', $filters);
+        }
     }
 
     /**
@@ -81,7 +103,7 @@ final class LogsModel extends ListModel
      */
     protected function getStoreId($id = '')
     {
-        foreach (['search', 'action', 'status', 'trigger', 'element', 'user_id', 'since'] as $key) {
+        foreach (['search', 'action', 'status', 'trigger', 'element', 'user_id', 'since', 'created_from', 'created_to', 'version', 'message', 'elapsed_min', 'elapsed_max'] as $key) {
             $id .= ':' . $this->getState('filter.' . $key);
         }
 
@@ -168,6 +190,49 @@ final class LogsModel extends ListModel
 
         if ($sinceCutoff !== null) {
             $query->where($db->quoteName('a.created') . ' >= :since')->bind(':since', $sinceCutoff);
+        }
+
+        // From and to are whole days in the admin's time zone, both included.
+        $from = self::dayStartUtc((string) $this->getState('filter.created_from'));
+        $to   = self::dayStartUtc((string) $this->getState('filter.created_to'), 1);
+
+        if ($from !== null) {
+            $query->where($db->quoteName('a.created') . ' >= :datefrom')->bind(':datefrom', $from);
+        }
+
+        if ($to !== null) {
+            $query->where($db->quoteName('a.created') . ' < :dateto')->bind(':dateto', $to);
+        }
+
+        // Version: the one before or the one after, starting with what was typed ("1.2" finds 1.2.0, 1.2.10).
+        $version = trim((string) $this->getState('filter.version'));
+
+        if ($version !== '' && preg_match('/^[A-Za-z0-9._+-]{1,50}$/', $version)) {
+            $vLike = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $version) . '%';
+            $query->where('(' . $db->quoteName('a.from_version') . ' LIKE :v1 OR ' . $db->quoteName('a.to_version') . ' LIKE :v2)')
+                ->bind([':v1', ':v2'], $vLike);
+        }
+
+        $message = trim((string) $this->getState('filter.message'));
+
+        if ($message !== '') {
+            $mLike = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_substr($message, 0, 200)) . '%';
+            $query->where($db->quoteName('a.message') . ' LIKE :msg')->bind(':msg', $mLike);
+        }
+
+        // Elapsed, in milliseconds, both ends included. (Separate variables:
+        // bind() keeps a reference, so one reused variable would bind twice.)
+        $elapsedMin = self::msFilter((string) $this->getState('filter.elapsed_min'));
+        $elapsedMax = self::msFilter((string) $this->getState('filter.elapsed_max'));
+
+        if ($elapsedMin !== null) {
+            $query->where($db->quoteName('a.elapsed_ms') . ' >= :elapsedmin')
+                ->bind(':elapsedmin', $elapsedMin, ParameterType::INTEGER);
+        }
+
+        if ($elapsedMax !== null) {
+            $query->where($db->quoteName('a.elapsed_ms') . ' <= :elapsedmax')
+                ->bind(':elapsedmax', $elapsedMax, ParameterType::INTEGER);
         }
 
         $ordering  = (string) $this->getState('list.ordering', 'a.created');
@@ -323,6 +388,52 @@ final class LogsModel extends ListModel
             '30d'   => Factory::getDate('-30 days')->toSql(),
             default => null,
         };
+    }
+
+    /**
+     * Start of a day picked in the date filter, as UTC SQL time. The day is
+     * read in the current user's time zone, the one the list shows dates in.
+     *
+     * @param   string   $date     YYYY-MM-DD, or '' for no filter.
+     * @param   integer  $addDays  Days to add (1 gives the end of an inclusive "to" day).
+     *
+     * @return  string|null  Null when empty or not a real date.
+     *
+     * @since   0.2.0
+     */
+    public static function dayStartUtc(string $date, int $addDays = 0): ?string
+    {
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', trim($date), $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return null;
+        }
+
+        try {
+            $day = new \DateTimeImmutable($m[0] . ' 00:00:00', Factory::getApplication()->getIdentity()->getTimezone());
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        if ($addDays !== 0) {
+            $day = $day->modify('+' . $addDays . ' day');
+        }
+
+        return $day->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * A milliseconds filter value: whole, non-negative, at most 9 digits.
+     *
+     * @param   string  $value  As typed.
+     *
+     * @return  integer|null  Null when empty or not a whole number.
+     *
+     * @since   0.2.0
+     */
+    public static function msFilter(string $value): ?int
+    {
+        $value = trim($value);
+
+        return $value !== '' && ctype_digit($value) && \strlen($value) <= 9 ? (int) $value : null;
     }
 
     /**
