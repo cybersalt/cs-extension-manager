@@ -135,7 +135,7 @@ $tiles = [
                                         <span class="small text-body-secondary"><?php echo $this->escape($item['installed_version']); ?> → <?php echo $this->escape($item['latest_version']); ?></span>
                                     <?php endif; ?>
                                     <?php if ($activation !== null) : ?>
-                                        <div class="small <?php echo $activation[0]; ?>"><span class="icon-key" aria-hidden="true"></span> <?php echo $this->escape($activation[1]); ?></div>
+                                        <div class="small <?php echo $activation[0]; ?>"><span class="icon-key" aria-hidden="true"></span> <?php echo DisplayHelper::blurEmails($activation[1]); ?></div>
                                     <?php endif; ?>
                                     <?php if ($isSecurity) : ?>
                                         <div class="d-flex flex-wrap align-items-center gap-2 mt-1">

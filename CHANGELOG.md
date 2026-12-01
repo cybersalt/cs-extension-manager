@@ -23,14 +23,14 @@ Ideas from Tim's live stream, 25 November 2026.
 
 ### 🔍 Security
 - New site registrations use 64 random bits in their installation id (was 24), like the other Cybersalt extensions; that part is the download ID's only secret. Existing ids are kept.
+- **Email addresses are blurred on screen** so they aren't shown by accident in a screen share or a recorded video: your account email, the email filled in the Activate box, cybersalt.com's answers that name an email (rows, Dashboard, Health Check) and History messages. Hold the mouse over one for a few seconds (a countdown shows) or click it to see it; it blurs again by itself. Switch it off or change the timings in Options → Privacy. Copying is unaffected.
+- **The Download ID box in Options shows dots** until you click its eye button, like a password box.
 
 ### 🧰 Behind the scenes
-- The build checks now run on every branch pushed to GitHub, and the Joomla Brain guide the project follows is up to date.
-## [0.1.2] - 2026-11-19
+- The build checks now run on every branch pushed to GitHub, and the Joomla Brain guide the project follows is up to date.## [0.1.2] - 2026-11-19
 
 ### 🔧 Improvements
 - **New name: Cybersalt Extensions Manager** (was Cybersalt Extension Manager), ready for its Joomla Extensions Directory listing. Only the name you see has changed: the menu, page titles, plugins, scheduled task and emails use the new name in all 17 languages. Updating from 0.1.0 or 0.1.1 keeps your settings, history and download ID. The update also renames the update site and the release-email scheduled task, which Joomla would otherwise leave under the old name.
-
 ## [0.1.1] - 2026-11-19
 
 ### 🚀 New

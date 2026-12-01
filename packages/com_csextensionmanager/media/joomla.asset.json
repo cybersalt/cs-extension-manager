@@ -12,12 +12,25 @@
       "version": "auto"
     },
     {
+      "name": "com_csextensionmanager.blur",
+      "type": "script",
+      "uri": "com_csextensionmanager/blur.js",
+      "version": "auto",
+      "dependencies": [
+        "core"
+      ],
+      "attributes": {
+        "defer": true
+      }
+    },
+    {
       "name": "com_csextensionmanager.admin",
       "type": "script",
       "uri": "com_csextensionmanager/admin.js",
       "version": "auto",
       "dependencies": [
-        "core"
+        "core",
+        "com_csextensionmanager.blur"
       ],
       "attributes": {
         "defer": true

@@ -3,15 +3,16 @@
     <fieldset name="account" label="COM_CSEXTENSIONMANAGER_FIELDSET_ACCOUNT" description="COM_CSEXTENSIONMANAGER_FIELDSET_ACCOUNT_DESC">
         <field name="brand_account" type="Brandheader" subtitle="COM_CSEXTENSIONMANAGER_FIELDSET_ACCOUNT_SUBTITLE" />
 
+        <!-- A password box: dots until the eye button is clicked (Brain: eye toggle on secret fields). -->
         <field
             name="download_id"
-            type="text"
+            type="password"
             label="COM_CSEXTENSIONMANAGER_FIELD_DOWNLOAD_ID_LABEL"
             description="COM_CSEXTENSIONMANAGER_FIELD_DOWNLOAD_ID_DESC"
             hint="COM_CSEXTENSIONMANAGER_FIELD_DOWNLOAD_ID_HINT"
             filter="string"
             maxlength="200"
-            autocomplete="off"
+            autocomplete="new-password"
             spellcheck="false"
         />
 
@@ -165,6 +166,49 @@
             <option value="1">JYES</option>
             <option value="0">JNO</option>
         </field>
+    </fieldset>
+
+    <fieldset name="privacy" label="COM_CSEXTENSIONMANAGER_FIELDSET_PRIVACY" description="COM_CSEXTENSIONMANAGER_FIELDSET_PRIVACY_DESC">
+        <field name="brand_privacy" type="Brandheader" subtitle="COM_CSEXTENSIONMANAGER_FIELDSET_PRIVACY_SUBTITLE" />
+
+        <field
+            name="blur_email"
+            type="radio"
+            class="btn-group btn-group-yesno"
+            label="COM_CSEXTENSIONMANAGER_FIELD_BLUR_EMAIL_LABEL"
+            description="COM_CSEXTENSIONMANAGER_FIELD_BLUR_EMAIL_DESC"
+            default="1"
+            filter="integer"
+        >
+            <option value="1">JYES</option>
+            <option value="0">JNO</option>
+        </field>
+
+        <field
+            name="reveal_delay_seconds"
+            type="integer"
+            label="COM_CSEXTENSIONMANAGER_FIELD_REVEAL_DELAY_LABEL"
+            description="COM_CSEXTENSIONMANAGER_FIELD_REVEAL_DELAY_DESC"
+            default="3"
+            first="0"
+            last="60"
+            step="1"
+            filter="integer"
+            showon="blur_email:1"
+        />
+
+        <field
+            name="reveal_hide_seconds"
+            type="integer"
+            label="COM_CSEXTENSIONMANAGER_FIELD_REVEAL_HIDE_LABEL"
+            description="COM_CSEXTENSIONMANAGER_FIELD_REVEAL_HIDE_DESC"
+            default="8"
+            first="0"
+            last="300"
+            step="1"
+            filter="integer"
+            showon="blur_email:1"
+        />
     </fieldset>
 
     <fieldset name="support" label="COM_CSEXTENSIONMANAGER_FIELDSET_SUPPORT" description="COM_CSEXTENSIONMANAGER_FIELDSET_SUPPORT_DESC">

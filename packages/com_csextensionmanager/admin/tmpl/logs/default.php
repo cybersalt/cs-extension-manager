@@ -20,6 +20,7 @@ $wa = $this->getDocument()->getWebAssetManager();
 $wa->getRegistry()->addExtensionRegistryFile('com_csextensionmanager');
 $wa->useStyle('com_csextensionmanager.admin');
 $wa->useScript('multiselect');
+DisplayHelper::blurAssets($this->getDocument());
 
 HTMLHelper::_('bootstrap.modal');
 
@@ -125,11 +126,11 @@ $cards = [
                             <td class="small csem-msg-cell">
                                 <?php if ((string) $item->details !== '') : ?>
                                     <details>
-                                        <summary><?php echo $this->escape($item->message); ?></summary>
-                                        <pre class="border rounded p-2 mt-2 mb-0 small"><?php echo $this->escape($item->details); ?></pre>
+                                        <summary><?php echo DisplayHelper::blurEmails((string) $item->message); ?></summary>
+                                        <pre class="border rounded p-2 mt-2 mb-0 small"><?php echo DisplayHelper::blurEmails((string) $item->details); ?></pre>
                                     </details>
                                 <?php else : ?>
-                                    <?php echo $this->escape($item->message); ?>
+                                    <?php echo DisplayHelper::blurEmails((string) $item->message); ?>
                                 <?php endif; ?>
                             </td>
                             <td class="d-none d-lg-table-cell small">

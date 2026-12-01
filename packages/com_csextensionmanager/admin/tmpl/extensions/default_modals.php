@@ -77,7 +77,7 @@ use Joomla\CMS\Language\Text;
                 <div class="alert alert-warning small py-2" data-csem-activate-last hidden></div>
                 <div data-csem-activate-fields>
                     <label for="csem-activate-email" class="form-label"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_EMAIL_LABEL')); ?></label>
-                    <input type="email" class="form-control" id="csem-activate-email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com">
+                    <input type="email" class="form-control" id="csem-activate-email" data-csem-blur name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com">
                     <p class="small text-body-secondary mt-2 mb-0"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_PRIVACY')); ?></p>
                 </div>
                 <div class="alert mb-0 mt-3" data-csem-activate-result role="status" aria-live="polite" hidden>

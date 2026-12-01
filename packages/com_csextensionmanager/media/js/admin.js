@@ -151,7 +151,8 @@
     };
     const show = (kind, text) => {
       result.className = 'alert mb-0 mt-3 alert-' + kind;
-      message.textContent = text;
+      // The store's answer can name the email: blurred like everywhere else.
+      if (window.CsemBlur) { CsemBlur.fill(message, text); } else { message.textContent = text; }
       result.hidden = !text;
     };
     let key = '';
@@ -165,11 +166,13 @@
       const lastText = btn.dataset.message || '';
       $('#csemActivateTitle').textContent = t('COM_CSEXTENSIONMANAGER_ACTIVATE_TITLE', title);
       $('[data-csem-activate-intro]', activateModal).textContent = t('COM_CSEXTENSIONMANAGER_ACTIVATE_INTRO', title);
-      last.textContent = lastText ? t('COM_CSEXTENSIONMANAGER_ACTIVATE_LAST', lastText) : '';
+      const lastLine = lastText ? t('COM_CSEXTENSIONMANAGER_ACTIVATE_LAST', lastText) : '';
+      if (window.CsemBlur) { CsemBlur.fill(last, lastLine); } else { last.textContent = lastLine; }
       last.hidden = !lastText;
       setLink(renew, btn.dataset.renew || '');
       setLink(plans, btn.dataset.plans || '');
       if (!email.value) { email.value = opts.activateEmail || ''; }
+      if (window.CsemBlur) { CsemBlur.refresh(email); }
       fields.hidden = false;
       submit.hidden = false;
       submit.disabled = false;

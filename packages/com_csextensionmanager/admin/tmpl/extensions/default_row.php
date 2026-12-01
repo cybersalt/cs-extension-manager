@@ -101,7 +101,7 @@ $changelogLabel = $item['installed'] && $status === StateHelper::STATUS_UPDATE ?
                         <div class="small text-body-secondary csem-desc"><?php echo $this->escape($item['description']); ?></div>
                     <?php endif; ?>
                     <?php if ($note !== null) : ?>
-                        <div class="small <?php echo $note[0]; ?>"><span class="icon-warning" aria-hidden="true"></span> <?php echo $this->escape($note[1]); ?></div>
+                        <div class="small <?php echo $note[0]; ?>"><span class="icon-warning" aria-hidden="true"></span> <?php echo DisplayHelper::blurEmails((string) $note[1]); ?></div>
                     <?php endif; ?>
                 </div>
             </div>

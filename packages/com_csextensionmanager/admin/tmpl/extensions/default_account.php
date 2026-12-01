@@ -65,7 +65,7 @@ $sourceText = match ($source) {
                 </p>
             <?php endif; ?>
         <?php else : ?>
-            <p class="mb-1"><?php echo $this->escape($sourceText); ?></p>
+            <p class="mb-1"><?php echo DisplayHelper::blurEmails($sourceText); ?></p>
             <p class="small text-body-secondary mb-2">
                 <?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_DLID_LABEL')); ?>
                 <code><?php echo $this->escape($account['dlid_masked']); ?></code>

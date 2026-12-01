@@ -39,6 +39,99 @@ final class DisplayHelper
     }
 
     /**
+     * Something that looks like an email address, in text shown back to the admin.
+     *
+     * @since  0.2.0
+     */
+    public const EMAIL_PATTERN = '/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/';
+
+    /**
+     * Options → Privacy, clamped: [blur on, show after (s), blur again after (s)].
+     *
+     * @return  array{0: bool, 1: int, 2: int}
+     *
+     * @since   0.2.0
+     */
+    public static function blurSettings(): array
+    {
+        $params = ParamsHelper::get();
+
+        return [
+            (int) $params->get('blur_email', 1) === 1,
+            max(0, min(60, (int) $params->get('reveal_delay_seconds', 3))),
+            max(0, min(300, (int) $params->get('reveal_hide_seconds', 8))),
+        ];
+    }
+
+    /**
+     * Escape text and blur every email address in it (Brain: timed blur on
+     * email addresses). With the blur switched off in Options, only escapes.
+     *
+     * @param   string  $text  Plain text.
+     *
+     * @return  string  HTML.
+     *
+     * @since   0.2.0
+     */
+    public static function blurEmails(string $text): string
+    {
+        if (!self::blurSettings()[0]) {
+            return self::e($text);
+        }
+
+        $out  = '';
+        $last = 0;
+
+        if (preg_match_all(self::EMAIL_PATTERN, $text, $matches, PREG_OFFSET_CAPTURE)) {
+            foreach ($matches[0] as [$email, $offset]) {
+                $out .= self::e(substr($text, $last, $offset - $last)) . self::blurSpan($email);
+                $last = $offset + \strlen($email);
+            }
+        }
+
+        return $out . self::e(substr($text, $last));
+    }
+
+    /**
+     * One blurred value (media/js/blur.js does the hold-to-reveal).
+     *
+     * @param   string  $value  Plain text.
+     *
+     * @return  string  HTML.
+     *
+     * @since   0.2.0
+     */
+    public static function blurSpan(string $value): string
+    {
+        if (!self::blurSettings()[0]) {
+            return self::e($value);
+        }
+
+        return '<span class="csem-blur" data-csem-blur tabindex="0" title="' . self::e(Text::_('COM_CSEXTENSIONMANAGER_BLUR_HINT')) . '">'
+            . self::e($value) . '</span>';
+    }
+
+    /**
+     * Load the blur script with its settings and strings. Every view that can
+     * show an email calls this (scriptOptions() does it for the admin.js views).
+     *
+     * @param   Document  $document  The view's document.
+     *
+     * @return  void
+     *
+     * @since   0.2.0
+     */
+    public static function blurAssets(Document $document): void
+    {
+        [$on, $delay, $hide] = self::blurSettings();
+
+        $document->getWebAssetManager()->useScript('com_csextensionmanager.blur');
+        $document->addScriptOptions('com_csextensionmanager.blur', ['on' => $on, 'delay' => $delay, 'hide' => $hide]);
+        Text::script('COM_CSEXTENSIONMANAGER_BLUR_COUNTDOWN');
+        Text::script('COM_CSEXTENSIONMANAGER_BLUR_HINT');
+    }
+
+    /**
      * Status badge for a catalog item.
      *
      * @param   array<string, mixed>  $item  Enriched item.
@@ -500,6 +593,8 @@ final class DisplayHelper
      */
     public static function scriptOptions(Document $document, array $items, bool $canInstall): void
     {
+        self::blurAssets($document);
+
         $slim = [];
 
         foreach ($items as $key => $item) {

@@ -98,7 +98,7 @@ $severityLabel = [
                             <?php echo $isSecurity ? DisplayHelper::securityBadge() : ''; ?>
                             <strong><?php echo $this->escape($issue['title']); ?></strong>
                         </div>
-                        <p class="small mb-0 mt-1 text-break"><?php echo $this->escape($issue['message']); ?></p>
+                        <p class="small mb-0 mt-1 text-break"><?php echo DisplayHelper::blurEmails((string) $issue['message']); ?></p>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                     <?php if (in_array($issue['check'], ['not_activated', 'activation_denied'], true) && $issueItem !== null) : ?>
@@ -165,7 +165,7 @@ $severityLabel = [
                     <li class="list-group-item d-flex flex-wrap align-items-center gap-3">
                         <div class="flex-grow-1 min-w-0">
                             <strong><?php echo $this->escape($issue['title']); ?></strong>
-                            <p class="small mb-0 text-break"><?php echo $this->escape($issue['message']); ?></p>
+                            <p class="small mb-0 text-break"><?php echo DisplayHelper::blurEmails((string) $issue['message']); ?></p>
                         </div>
                         <?php if ($this->canFix) : ?>
                             <form method="post" action="<?php echo $this->escape($unhideUrl); ?>">
