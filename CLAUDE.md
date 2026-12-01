@@ -83,7 +83,7 @@ Store answers for activation tests: `E:\tmp\csem-notes-2026-11-25\stub\` patches
 
 ## Sandbox (since 2026-12-01)
 
-`E:	mp\h2a-sandbox\site6em` (J6.1.4, copy of site6cm, DB `j6em` on MariaDB :3308, `php -S 127.0.0.1:8160`, admin `admin`, password in the vault note), with the SMTP sink on 127.0.0.1:2525 for the Support form. Test builds go through a copy-aside script, because `build-package.ps1` deletes every `pkg_csextensionmanager_v<version>_*.zip` at the repo root (including the timestamped release builds).
+`E:\tmp\h2a-sandbox\site6em` (J6.1.4, copy of site6cm, DB `j6em` on MariaDB :3308, `php -S 127.0.0.1:8160`, admin `admin`, password in the vault note), with the SMTP sink on 127.0.0.1:2525 for the Support form. Test builds go through a copy-aside script, because `build-package.ps1` deletes every `pkg_csextensionmanager_v<version>_*.zip` at the repo root (including the timestamped release builds).
 
 ## Build
 
