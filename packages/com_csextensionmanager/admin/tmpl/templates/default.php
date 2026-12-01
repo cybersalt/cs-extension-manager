@@ -49,7 +49,6 @@ krsort($versions);
     <?php if ($total === 0) : ?>
         <div class="alert alert-info"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_TEMPLATES_NONE')); ?></div>
     <?php else : ?>
-
         <div class="row g-3 mb-3">
             <?php foreach ($this->templates['brands'] as $brand) : ?>
                 <div class="col-12 col-lg-6">

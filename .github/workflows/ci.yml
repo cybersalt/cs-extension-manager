@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # Every pushed branch, so review branches are checked before they merge.
   push:
-    branches: [main]
   pull_request:
     branches: [main]
 
