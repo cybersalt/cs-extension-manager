@@ -33,15 +33,18 @@ $selectable = $this->canInstall && in_array($action['kind'], ['install', 'update
 $canReinstall = $this->canInstall && $item['installed'] && $item['available'] && $item['entitled'] && empty($item['self']);
 $canUninstall = $this->canInstall && $item['installed'] && empty($item['self']);
 
-// Needs attention first when sorting by status.
-$statusRank = [StateHelper::STATUS_BROKEN => 0, StateHelper::STATUS_UPDATE => 1, StateHelper::STATUS_CURRENT => 2, StateHelper::STATUS_AVAILABLE => 3][$status] ?? 4;
+// Needs attention first when sorting by status, security updates before the rest.
+$isSecurity = $item['security_severity'] > 0;
+$statusRank = $isSecurity ? 0 : ([StateHelper::STATUS_BROKEN => 1, StateHelper::STATUS_UPDATE => 2, StateHelper::STATUS_CURRENT => 3, StateHelper::STATUS_AVAILABLE => 4][$status] ?? 5);
 
 // The one-line warning shown under the title; the rest waits in Details.
 $note = match (true) {
     $status === StateHelper::STATUS_BROKEN       => ['text-danger', Text::_('COM_CSEXTENSIONMANAGER_BROKEN_DESC')],
+    DisplayHelper::needsActivation($item)        => DisplayHelper::activationNote($item),
     $item['denied'] !== ''                       => ['text-warning-emphasis', Text::sprintf('COM_CSEXTENSIONMANAGER_DENIED', $item['denied'])],
     !$item['compatible'] && $item['available']   => ['text-warning-emphasis', (string) $item['incompatible_reason']],
     is_array($item['advisory']) && $item['advisory']['severity'] === 'danger' => ['text-danger', $item['advisory']['title'] !== '' ? $item['advisory']['title'] : Text::_('COM_CSEXTENSIONMANAGER_ADVISORY_DEFAULT_TITLE')],
+    $isSecurity                                  => ['text-danger', Text::sprintf('COM_CSEXTENSIONMANAGER_SECURITY_SEVERITY', DisplayHelper::severityLabel($item))],
     default                                      => null,
 };
 
@@ -51,6 +54,7 @@ $changelogLabel = $item['installed'] && $status === StateHelper::STATUS_UPDATE ?
        id="<?php echo $this->escape($domId); ?>"
        data-key="<?php echo $this->escape($key); ?>"
        data-status="<?php echo $this->escape($status); ?>"
+       data-security="<?php echo $isSecurity ? '1' : '0'; ?>"
        data-installed="<?php echo $item['installed'] ? '1' : '0'; ?>"
        data-group="<?php echo $this->escape($item['group']); ?>"
        data-tier="<?php echo $this->escape($item['tier']); ?>"
@@ -60,7 +64,7 @@ $changelogLabel = $item['installed'] && $status === StateHelper::STATUS_UPDATE ?
        data-sort-status="<?php echo $statusRank; ?>"
        data-sort-version="<?php echo $this->escape((string) $item['installed_version']); ?>"
        data-sort-released="<?php echo $this->escape((string) $item['released']); ?>">
-    <tr class="csem-row csem-status-<?php echo $this->escape($status); ?>">
+    <tr class="csem-row csem-status-<?php echo $isSecurity ? 'security' : $this->escape($status); ?>">
         <td class="csem-col-select">
             <?php if ($selectable || $canReinstall || $canUninstall) : ?>
                 <?php // What a ticked row can take part in; the bulk buttons count only the rows that fit. ?>
@@ -90,6 +94,8 @@ $changelogLabel = $item['installed'] && $status === StateHelper::STATUS_UPDATE ?
                         <?php if ($item['update_type'] === 'major') : ?>
                             <span class="badge bg-danger"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_BADGE_MAJOR')); ?></span>
                         <?php endif; ?>
+                        <?php echo DisplayHelper::vendorLink($item); ?>
+                        <?php echo DisplayHelper::jedLink($item); ?>
                     </div>
                     <?php if ($item['description'] !== '') : ?>
                         <div class="small text-body-secondary csem-desc"><?php echo $this->escape($item['description']); ?></div>
@@ -177,6 +183,13 @@ $changelogLabel = $item['installed'] && $status === StateHelper::STATUS_UPDATE ?
                 <?php endif; ?>
             </div>
 
+            <?php if ($isSecurity) : ?>
+                <div class="alert alert-danger small py-2 mb-2">
+                    <span class="icon-shield-alt" aria-hidden="true"></span>
+                    <?php echo $this->escape(Text::sprintf('COM_CSEXTENSIONMANAGER_SECURITY_FIXED_IN', implode(', ', $item['security_versions']), DisplayHelper::severityLabel($item))); ?>
+                </div>
+            <?php endif; ?>
+
             <?php if (is_array($item['target'])) : ?>
                 <p class="small mb-2">
                     <?php if ($item['target_installed']) : ?>
@@ -185,6 +198,9 @@ $changelogLabel = $item['installed'] && $status === StateHelper::STATUS_UPDATE ?
                     <?php else : ?>
                         <span class="icon-minus-circle text-body-secondary" aria-hidden="true"></span>
                         <?php echo $this->escape(Text::sprintf('COM_CSEXTENSIONMANAGER_TARGET_ABSENT', $item['target']['display_name'])); ?>
+                    <?php endif; ?>
+                    <?php if (DisplayHelper::hasVendor($item['target'])) : ?>
+                        · <a href="<?php echo $this->escape($item['target']['vendor_url']); ?>" target="_blank" rel="noopener noreferrer"><?php echo $this->escape(Text::sprintf('COM_CSEXTENSIONMANAGER_LINK_VENDOR', $item['target']['vendor_name'])); ?></a>
                     <?php endif; ?>
                 </p>
             <?php endif; ?>

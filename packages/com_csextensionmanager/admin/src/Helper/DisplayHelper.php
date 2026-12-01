@@ -49,6 +49,10 @@ final class DisplayHelper
      */
     public static function statusBadge(array $item): string
     {
+        if (($item['security_severity'] ?? 0) > 0) {
+            return self::securityBadge();
+        }
+
         [$class, $key] = match ((string) $item['status']) {
             StateHelper::STATUS_UPDATE      => ['bg-success', 'COM_CSEXTENSIONMANAGER_STATE_UPDATE'],
             StateHelper::STATUS_BROKEN      => ['bg-danger', 'COM_CSEXTENSIONMANAGER_STATE_BROKEN'],
@@ -58,6 +62,138 @@ final class DisplayHelper
         };
 
         return '<span class="badge ' . $class . '">' . self::e(Text::_($key)) . '</span>';
+    }
+
+    /**
+     * "Security update" badge.
+     *
+     * @return  string
+     *
+     * @since   0.2.0
+     */
+    public static function securityBadge(): string
+    {
+        return '<span class="badge bg-danger"><span class="icon-shield-alt" aria-hidden="true"></span> ' . self::e(Text::_('COM_CSEXTENSIONMANAGER_BADGE_SECURITY')) . '</span>';
+    }
+
+    /**
+     * "Low", "Medium", "High" or "Critical".
+     *
+     * @param   array<string, mixed>  $item  Enriched item with a security update.
+     *
+     * @return  string  Plain text.
+     *
+     * @since   0.2.0
+     */
+    public static function severityLabel(array $item): string
+    {
+        return Text::_('COM_CSEXTENSIONMANAGER_SECURITY_LEVEL_' . max(1, min(4, (int) $item['security_severity'])));
+    }
+
+    /**
+     * Button that installs every security update this site can take.
+     *
+     * @param   array<string, int>  $counts  StateHelper::counts().
+     * @param   string              $class   Extra button classes.
+     *
+     * @return  string  Empty when there are none.
+     *
+     * @since   0.2.0
+     */
+    public static function securityButton(array $counts, string $class = ''): string
+    {
+        $n = (int) $counts['security_ready'];
+
+        if ($n === 0) {
+            return '';
+        }
+
+        return '<button type="button" class="btn btn-danger' . ($class !== '' ? ' ' . $class : '') . '" data-csem-update-security>'
+            . '<span class="icon-shield-alt" aria-hidden="true"></span> '
+            . self::e(Text::plural('COM_CSEXTENSIONMANAGER_BTN_SECURITY_ALL_N', $n)) . '</button>';
+    }
+
+    /**
+     * Link to the developer of the extension a Pro MCP add-on works with:
+     * that extension comes from them, not from Cybersalt.
+     *
+     * @param   array<string, mixed>  $item  Item.
+     *
+     * @return  string  Empty for anything else.
+     *
+     * @since   0.2.0
+     */
+    public static function vendorLink(array $item): string
+    {
+        $target = $item['target'] ?? null;
+
+        if (($item['tier'] ?? 'free') !== 'pro' || !\is_array($target) || !self::hasVendor($target)) {
+            return '';
+        }
+
+        return '<a class="small csem-vendor" href="' . self::e((string) $target['vendor_url']) . '" target="_blank" rel="noopener noreferrer"'
+            . ' title="' . self::e(Text::sprintf('COM_CSEXTENSIONMANAGER_VENDOR_OPENS', (string) $target['vendor_name'])) . '">'
+            . self::e(Text::sprintf('COM_CSEXTENSIONMANAGER_VENDOR_LINK', (string) $target['display_name'], (string) $target['vendor_name']))
+            . '<span class="visually-hidden"> ' . self::e(Text::_('COM_CSEXTENSIONMANAGER_TEMPLATES_OPENS_NEW')) . '</span></a>';
+    }
+
+    /**
+     * Is there another developer to link to for an add-on's target extension?
+     *
+     * @param   array<string, mixed>  $target  Item target.
+     *
+     * @return  boolean
+     *
+     * @since   0.2.0
+     */
+    public static function hasVendor(array $target): bool
+    {
+        return ($target['vendor_url'] ?? '') !== '' && ($target['vendor_name'] ?? '') !== '' && strcasecmp((string) $target['vendor_name'], 'Cybersalt') !== 0;
+    }
+
+    /**
+     * "Rate us on the JED" for an installed extension that has a JED listing.
+     *
+     * @param   array<string, mixed>  $item  Enriched item.
+     *
+     * @return  string  Empty for anything else.
+     *
+     * @since   0.2.0
+     */
+    public static function jedLink(array $item): string
+    {
+        $url = (string) ($item['jed_url'] ?? '');
+
+        if ($url === '' || empty($item['installed'])) {
+            return '';
+        }
+
+        // Atum adds its own new-tab icon to target="_blank" links.
+        return '<a class="small csem-jed" href="' . self::e($url) . '" target="_blank" rel="noopener noreferrer">'
+            . self::e(Text::_('COM_CSEXTENSIONMANAGER_JED_RATE'))
+            . '<span class="visually-hidden"> ' . self::e(Text::sprintf('COM_CSEXTENSIONMANAGER_JED_RATE_FOR', (string) $item['title'])) . '</span></a>';
+    }
+
+    /**
+     * The one-off "Rate the Extensions Manager on the JED" note. Hidden until
+     * the script has checked it wasn't closed in this browser.
+     *
+     * @return  string  HTML.
+     *
+     * @since   0.2.0
+     */
+    public static function rateCard(): string
+    {
+        return '<div class="alert alert-info d-flex flex-wrap align-items-center gap-2 csem-rate" data-csem-rate hidden>'
+            . '<span class="icon-star" aria-hidden="true"></span>'
+            . '<span class="flex-grow-1">' . self::e(Text::_('COM_CSEXTENSIONMANAGER_JED_RATE_EM')) . '</span>'
+            // The link and the close button wrap together.
+            . '<span class="d-flex align-items-center gap-2 ms-auto">'
+            . '<a class="btn btn-sm btn-primary" href="' . self::e(SupportHelper::JED_URL) . '" target="_blank" rel="noopener noreferrer" data-csem-rate-close>'
+            . self::e(Text::_('COM_CSEXTENSIONMANAGER_JED_RATE'))
+            . '<span class="visually-hidden"> ' . self::e(Text::_('COM_CSEXTENSIONMANAGER_TEMPLATES_OPENS_NEW')) . '</span></a>'
+            . '<button type="button" class="btn-close" data-csem-rate-close aria-label="' . self::e(Text::_('COM_CSEXTENSIONMANAGER_JED_RATE_HIDE')) . '"></button>'
+            . '</span></div>';
     }
 
     /**
@@ -139,6 +275,11 @@ final class DisplayHelper
     {
         $status = (string) $item['status'];
 
+        // Up to date or not, it gets nothing new until it's activated.
+        if ($canInstall && self::needsActivation($item)) {
+            return ['kind' => 'activate', 'label' => Text::_('COM_CSEXTENSIONMANAGER_BTN_ACTIVATE')];
+        }
+
         if (\in_array($status, [StateHelper::STATUS_CURRENT, StateHelper::STATUS_UNAVAILABLE], true)) {
             return ['kind' => $status, 'label' => ''];
         }
@@ -156,7 +297,10 @@ final class DisplayHelper
         }
 
         return match ($status) {
-            StateHelper::STATUS_UPDATE => ['kind' => 'update', 'label' => Text::sprintf('COM_CSEXTENSIONMANAGER_BTN_UPDATE_TO', $item['latest_version'])],
+            StateHelper::STATUS_UPDATE => [
+                'kind'  => 'update',
+                'label' => Text::sprintf(($item['security_severity'] ?? 0) > 0 ? 'COM_CSEXTENSIONMANAGER_BTN_SECURITY_UPDATE_TO' : 'COM_CSEXTENSIONMANAGER_BTN_UPDATE_TO', $item['latest_version']),
+            ],
             StateHelper::STATUS_BROKEN => ['kind' => 'repair', 'label' => Text::_('COM_CSEXTENSIONMANAGER_BTN_REPAIR')],
             default                    => ['kind' => 'install', 'label' => Text::_($item['requires_missing'] !== [] ? 'COM_CSEXTENSIONMANAGER_BTN_INSTALL_WITH_PARENT' : 'COM_CSEXTENSIONMANAGER_BTN_INSTALL')],
         };
@@ -176,6 +320,14 @@ final class DisplayHelper
     {
         $key = self::e((string) $item['key']);
 
+        if ($action['kind'] === 'activate') {
+            return self::activateButton($item);
+        }
+
+        if ($action['kind'] === 'update' && ($item['security_severity'] ?? 0) > 0) {
+            return '<button type="button" class="btn btn-sm btn-danger" data-csem-install="' . $key . '"><span class="icon-shield-alt" aria-hidden="true"></span> ' . self::e($action['label']) . '</button>';
+        }
+
         return match ($action['kind']) {
             'update'  => '<button type="button" class="btn btn-sm btn-success" data-csem-install="' . $key . '"><span class="icon-upload" aria-hidden="true"></span> ' . self::e($action['label']) . '</button>',
             'install' => '<button type="button" class="btn btn-sm btn-primary" data-csem-install="' . $key . '"><span class="icon-download" aria-hidden="true"></span> ' . self::e($action['label']) . '</button>',
@@ -186,6 +338,78 @@ final class DisplayHelper
             StateHelper::STATUS_UNAVAILABLE => '<span class="small text-body-secondary">' . self::e(Text::_('COM_CSEXTENSIONMANAGER_NOT_PUBLISHED')) . '</span>',
             default   => '',
         };
+    }
+
+    /**
+     * Is this an installed Pro extension with no download ID that works for it?
+     *
+     * @param   array<string, mixed>  $item  Enriched item.
+     *
+     * @return  boolean
+     *
+     * @since   0.2.0
+     */
+    public static function needsActivation(array $item): bool
+    {
+        $link = $item['link'] ?? null;
+
+        return !empty($item['installed']) && ($item['tier'] ?? 'free') === 'pro' && \is_array($link)
+            && \in_array($link['state'], [ProLinkHelper::STATE_UNLINKED, ProLinkHelper::STATE_DENIED], true);
+    }
+
+    /**
+     * "Activate": opens the activate-by-email box (media/js/admin.js). Carries
+     * the store's last answer, so the box can offer Renew / See plans at once.
+     *
+     * @param   array<string, mixed>  $item   Enriched item.
+     * @param   string                $class  Button classes.
+     *
+     * @return  string
+     *
+     * @since   0.2.0
+     */
+    public static function activateButton(array $item, string $class = 'btn btn-sm btn-warning'): string
+    {
+        $link   = \is_array($item['link'] ?? null) ? $item['link'] : [];
+        $denied = ($link['state'] ?? '') === ProLinkHelper::STATE_DENIED;
+
+        // MCP for J add-ons: MCP for J's own activation keeps their update sites.
+        if (!ProLinkHelper::activatesHere($item)) {
+            return '<a class="' . self::e($class) . '" href="' . self::e(Route::_('index.php?option=com_csmcpforj&view=dashboard', false)) . '"'
+                . ' title="' . self::e(Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_IN_MCPFORJ_DESC')) . '">'
+                . '<span class="icon-key" aria-hidden="true"></span> ' . self::e(Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_IN_MCPFORJ'))
+                . '<span class="visually-hidden"> ' . self::e((string) $item['title']) . '</span></a>';
+        }
+
+        return '<button type="button" class="' . self::e($class) . '" data-csem-activate="' . self::e((string) $item['key']) . '"'
+            . ' data-title="' . self::e((string) $item['title']) . '"'
+            . ($denied ? ' data-message="' . self::e((string) $link['message']) . '"' : '')
+            . ($denied ? ' data-renew="' . self::e((string) $link['renewal_url']) . '"' : '')
+            . ($denied ? ' data-plans="' . self::e((string) $link['signup_url'] !== '' ? (string) $link['signup_url'] : SupportHelper::PLANS_URL) . '"' : '')
+            . '><span class="icon-key" aria-hidden="true"></span> ' . self::e(Text::_('COM_CSEXTENSIONMANAGER_BTN_ACTIVATE'))
+            . '<span class="visually-hidden"> ' . self::e((string) $item['title']) . '</span></button>';
+    }
+
+    /**
+     * The one-line note under an extension that isn't activated here.
+     *
+     * @param   array<string, mixed>  $item  Enriched item.
+     *
+     * @return  array{0: string, 1: string}|null  [text class, plain text]
+     *
+     * @since   0.2.0
+     */
+    public static function activationNote(array $item): ?array
+    {
+        if (!self::needsActivation($item)) {
+            return null;
+        }
+
+        if ($item['link']['state'] === ProLinkHelper::STATE_DENIED) {
+            return ['text-warning-emphasis', Text::sprintf('COM_CSEXTENSIONMANAGER_ACTIVATION_DENIED_NOTE', $item['link']['message'] !== '' ? $item['link']['message'] : Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_STATE_PROBLEM_DESC'))];
+        }
+
+        return ['text-danger', Text::_('COM_CSEXTENSIONMANAGER_NOT_ACTIVATED')];
     }
 
     /**
@@ -290,6 +514,7 @@ final class DisplayHelper
                 'self'      => !empty($item['self']),
                 'entitled'  => (bool) $item['entitled'],
                 'compatible' => (bool) $item['compatible'],
+                'security'  => (int) $item['security_severity'],
             ];
         }
 
@@ -303,7 +528,11 @@ final class DisplayHelper
                 'uninstall' => Route::_($base . 'extensions.uninstall', false),
                 'toggle'    => Route::_($base . 'extensions.toggle', false),
                 'changelog' => Route::_($base . 'extensions.changelog', false),
+                'activate'  => Route::_($base . 'extensions.activate', false),
             ],
+            // Prefills the Activate box; only for those who may activate.
+            'activateEmail' => $canInstall ? ProLinkHelper::suggestedEmail() : '',
+            'plansUrl'   => SupportHelper::PLANS_URL,
             'items'      => $slim,
         ]);
 
@@ -342,6 +571,10 @@ final class DisplayHelper
             'COM_CSEXTENSIONMANAGER_TIP_DISABLE',
             'COM_CSEXTENSIONMANAGER_BTN_ENABLE',
             'COM_CSEXTENSIONMANAGER_BTN_DISABLE',
+            'COM_CSEXTENSIONMANAGER_ACTIVATE_TITLE',
+            'COM_CSEXTENSIONMANAGER_ACTIVATE_INTRO',
+            'COM_CSEXTENSIONMANAGER_ACTIVATE_LAST',
+            'COM_CSEXTENSIONMANAGER_JS_ACTIVATING',
             'JCLOSE',
             'JCANCEL',
             ] as $string
@@ -362,6 +595,28 @@ final class DisplayHelper
     public static function healthBadgeClass(string $tone): string
     {
         return $tone === 'danger' ? 'bg-danger' : 'bg-warning text-dark';
+    }
+
+    /**
+     * Badge colours for the section bar: red on Extensions while a security
+     * update is waiting.
+     *
+     * @param   array<string, int>  $counts  StateHelper::counts().
+     * @param   string              $tone    ExtensionsModel::getIssueSummary() tone.
+     *
+     * @return  array<string, string>
+     *
+     * @since   0.2.0
+     */
+    public static function navBadgeClasses(array $counts, string $tone): array
+    {
+        $classes = ['health' => self::healthBadgeClass($tone)];
+
+        if ($counts['security'] > 0) {
+            $classes['extensions'] = 'bg-danger';
+        }
+
+        return $classes;
     }
 
     /**

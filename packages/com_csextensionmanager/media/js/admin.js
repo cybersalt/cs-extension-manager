@@ -126,6 +126,103 @@
     if (form.matches('.csem-busy-form')) { busy(t('COM_CSEXTENSIONMANAGER_JS_WORKING')); }
   });
 
+  // ---------------------------------------------------------------- activate by email
+  // "Activate <name> on this site". The email goes to cybersalt.com through
+  // the manager. The store's answer is shown as text; its links only when https.
+  const activateModal = $('#csemActivateModal');
+  if (activateModal) {
+    const form = $('[data-csem-activate-form]', activateModal);
+    const email = $('#csem-activate-email', activateModal);
+    const fields = $('[data-csem-activate-fields]', activateModal);
+    const last = $('[data-csem-activate-last]', activateModal);
+    const result = $('[data-csem-activate-result]', activateModal);
+    const message = $('[data-csem-activate-message]', activateModal);
+    const submit = $('[data-csem-activate-submit]', activateModal);
+    const reload = $('[data-csem-activate-reload]', activateModal);
+    const links = $('[data-csem-activate-links]', activateModal);
+    const renew = $('[data-csem-activate-renew]', links);
+    const plans = $('[data-csem-activate-plans]', links);
+    const https = (u) => (typeof u === 'string' && /^https:\/\/[^\s"'<>\\]+$/i.test(u) ? u : '');
+    const setLink = (a, url) => {
+      const u = https(url);
+      a.hidden = !u;
+      if (u) { a.href = u; } else { a.removeAttribute('href'); }
+      links.hidden = renew.hidden && plans.hidden;
+    };
+    const show = (kind, text) => {
+      result.className = 'alert mb-0 mt-3 alert-' + kind;
+      message.textContent = text;
+      result.hidden = !text;
+    };
+    let key = '';
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-csem-activate]');
+      if (!btn) { return; }
+      e.preventDefault();
+      key = btn.dataset.csemActivate;
+      const title = btn.dataset.title || (items[key] && items[key].title) || '';
+      const lastText = btn.dataset.message || '';
+      $('#csemActivateTitle').textContent = t('COM_CSEXTENSIONMANAGER_ACTIVATE_TITLE', title);
+      $('[data-csem-activate-intro]', activateModal).textContent = t('COM_CSEXTENSIONMANAGER_ACTIVATE_INTRO', title);
+      last.textContent = lastText ? t('COM_CSEXTENSIONMANAGER_ACTIVATE_LAST', lastText) : '';
+      last.hidden = !lastText;
+      setLink(renew, btn.dataset.renew || '');
+      setLink(plans, btn.dataset.plans || '');
+      if (!email.value) { email.value = opts.activateEmail || ''; }
+      fields.hidden = false;
+      submit.hidden = false;
+      submit.disabled = false;
+      reload.hidden = true;
+      show('info', '');
+      modal(activateModal).show();
+    });
+
+    activateModal.addEventListener('shown.bs.modal', () => email.focus());
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!email.checkValidity()) { email.reportValidity(); return; }
+      submit.disabled = true;
+      show('info', t('COM_CSEXTENSIONMANAGER_JS_ACTIVATING'));
+
+      const res = await post(opts.urls.activate, { key, email: email.value.trim() });
+      const d = res.data || {};
+      submit.disabled = false;
+
+      // Activated now (or already was): the page needs a reload to show it.
+      if (d.linked) {
+        show(res.success ? 'success' : 'info', res.message);
+        [fields, last, submit, links].forEach((el) => { el.hidden = true; });
+        reload.hidden = false;
+        reload.focus();
+        return;
+      }
+
+      show(res.success ? 'warning' : 'danger', res.message || t('COM_CSEXTENSIONMANAGER_JS_NETWORK_ERROR'));
+
+      // The store answered "no": that's the renew / see plans moment.
+      if (res.success) {
+        last.hidden = true;
+        setLink(renew, d.renewal_url);
+        setLink(plans, d.signup_url || opts.plansUrl);
+      }
+    });
+
+    reload.addEventListener('click', () => { busy(t('COM_CSEXTENSIONMANAGER_JS_WORKING')); window.location.reload(); });
+  }
+
+  // ---------------------------------------------------------------- "Rate us on the JED"
+  // Shown until it's closed, or its link used, in this browser.
+  const rate = $('[data-csem-rate]');
+  if (rate && !store.get('rateHidden', false)) {
+    rate.hidden = false;
+    $$('[data-csem-rate-close]', rate).forEach((el) => el.addEventListener('click', () => {
+      store.set('rateHidden', true);
+      rate.hidden = true;
+    }));
+  }
+
   // ---------------------------------------------------------------- filters
   // Only the Extensions view has the list; other views share this script.
   const root = $('.csem-table');
@@ -150,7 +247,7 @@
       let ok = true;
       if (q && !d.search.includes(q)) { ok = false; }
       if (ok && status) {
-        ok = status === 'installed' ? d.installed === '1' : d.status === status;
+        ok = status === 'installed' ? d.installed === '1' : (status === 'security' ? d.security === '1' : d.status === status);
       }
       if (ok && group && d.group !== group) { ok = false; }
       if (ok && tier && d.tier !== tier) { ok = false; }
@@ -190,7 +287,12 @@
 
   if (root) {
     [fSearch, fStatus, fGroup, fTier, fRelevant].forEach((el) => el?.addEventListener(el === fSearch ? 'input' : 'change', () => applyFilters()));
-    $('[data-csem-clear-filters]')?.addEventListener('click', () => setFilters({}));
+    // One Clear for everything: the text, the dropdowns, the switch and a
+    // #filter= left in the address.
+    $('[data-csem-clear-filters]')?.addEventListener('click', () => {
+      if (window.location.hash) { history.replaceState(null, '', window.location.pathname + window.location.search); }
+      setFilters({});
+    });
     $$('[data-csem-filter-link]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault();
       history.replaceState(null, '', a.getAttribute('href'));
@@ -232,8 +334,15 @@
     applySort(sort, false);
   }
 
-  // Details row under an extension. A click anywhere on the row opens it,
-  // except on the row's own controls (checkbox, buttons, links, menu).
+  // Details row under an extension, one open at a time. A click anywhere on
+  // the row opens it, except on the row's own controls (checkbox, buttons,
+  // links, menu).
+  function setDetails(btn, open) {
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.closest('.csem-row')?.classList.toggle('csem-row-open', open);
+    document.getElementById(btn.getAttribute('aria-controls'))?.classList.toggle('d-none', !open);
+  }
+
   document.addEventListener('click', (e) => {
     let btn = e.target.closest('[data-csem-expand]');
     if (!btn) {
@@ -243,11 +352,13 @@
       btn = $('[data-csem-expand]', tr);
       if (!btn) { return; }
     }
-    const row = document.getElementById(btn.getAttribute('aria-controls'));
     const open = btn.getAttribute('aria-expanded') !== 'true';
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    btn.closest('.csem-row')?.classList.toggle('csem-row-open', open);
-    row?.classList.toggle('d-none', !open);
+    const top = btn.getBoundingClientRect().top;
+    if (open) { $$('[data-csem-expand][aria-expanded="true"]').forEach((other) => setDetails(other, false)); }
+    setDetails(btn, open);
+    // One closing above moves everything up: keep the clicked row where it was.
+    const moved = btn.getBoundingClientRect().top - top;
+    if (moved) { window.scrollBy({ top: moved, behavior: 'instant' }); }
   });
 
   // ---------------------------------------------------------------- Templates view
@@ -423,10 +534,11 @@
   });
 
   document.addEventListener('click', (e) => {
-    const all = e.target.closest('[data-csem-update-all]');
+    const all = e.target.closest('[data-csem-update-all], [data-csem-update-security]');
     if (!all) { return; }
     e.preventDefault();
-    const keys = Object.keys(items).filter((k) => items[k].status === 'update' && items[k].entitled && items[k].compatible);
+    const securityOnly = all.matches('[data-csem-update-security]');
+    const keys = Object.keys(items).filter((k) => items[k].status === 'update' && items[k].entitled && items[k].compatible && (!securityOnly || items[k].security > 0));
     if (!keys.length) {
       Joomla.renderMessages({ info: [esc(t('COM_CSEXTENSIONMANAGER_JS_NOTHING_TO_UPDATE'))] });
       return;

@@ -60,7 +60,7 @@ final class CatalogHelper
      * @var    string
      * @since  0.1.0
      */
-    private const CACHE_KEY = 'catalog.v2';
+    private const CACHE_KEY = 'catalog.v3';
 
     /**
      * @var    array<string, mixed>|null
@@ -246,12 +246,89 @@ final class CatalogHelper
             }
         }
 
+        $items = self::withSecurityReleases($items, $previous, $errors);
+
         return [
             'items'   => $items,
             'fetched' => time(),
             'source'  => $source,
             'errors'  => $errors,
         ];
+    }
+
+    /**
+     * Which releases are security releases, for installed extensions that are
+     * behind. Only the update feeds say so, and only these need asking.
+     *
+     * @param   array<string, array<string, mixed>>  $items     Catalog items.
+     * @param   array<string, mixed>|null            $previous  Last cached catalog.
+     * @param   string[]                             $errors    Collected errors.
+     *
+     * @return  array<string, array<string, mixed>>
+     *
+     * @since   0.2.0
+     */
+    private static function withSecurityReleases(array $items, ?array $previous, array &$errors): array
+    {
+        $rows = InstalledHelper::findMany(array_map(
+            static fn (array $i): array => ['type' => $i['type'], 'folder' => $i['folder'], 'element' => $i['element']],
+            array_values($items)
+        ));
+        $urls = [];
+
+        foreach ($items as $key => $item) {
+            // A list, even an empty one, came with the item's own feed.
+            if (\is_array($item['security_releases'] ?? null) || !isset($rows[$key]) || !$item['available']) {
+                continue;
+            }
+
+            $installed = InstalledHelper::version($rows[$key]);
+
+            if ($installed !== '' && version_compare((string) $item['latest_version'], $installed, '>')) {
+                $urls[$key] = StoreClient::updateXmlUrl((string) $item['element']);
+            }
+        }
+
+        foreach (StoreClient::getMany($urls) as $key => $response) {
+            $parsed = $response['code'] === 200 ? FeedParser::parseUpdate($response['body']) : null;
+
+            if ($parsed === null) {
+                $errors[]                         = $items[$key]['title'] . ': ' . ($response['error'] ?? 'not update XML');
+                $items[$key]['security_releases'] = $previous['items'][$key]['security_releases'] ?? null;
+
+                continue;
+            }
+
+            $items[$key]['security_releases'] = $parsed['security_releases'] ?? [];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Keep an extension's security releases in the cached catalog. After a
+     * roll back the extension is behind again, and the cached catalog may not
+     * have needed to know about them before.
+     *
+     * @param   string                            $key       Item key.
+     * @param   array<int, array<string, mixed>>  $releases  FeedParser::parseUpdate() security_releases.
+     *
+     * @return  void
+     *
+     * @since   0.2.0
+     */
+    public static function rememberSecurityReleases(string $key, array $releases): void
+    {
+        $catalog = self::getCached();
+
+        if ($catalog === null || !isset($catalog['items'][$key])) {
+            return;
+        }
+
+        $catalog['items'][$key]['security_releases'] = $releases;
+
+        self::store($catalog);
+        self::$memo = $catalog;
     }
 
     /**
@@ -306,7 +383,10 @@ final class CatalogHelper
                 'product_url'    => self::httpUrl((string) ($display['product_url'] ?? ($base['product_url'] ?? ''))),
                 'docs_url'       => self::firstUrl([$display['docs_url'] ?? '', $base['docs_url'] ?? '', self::seedDocs()['products'][$element] ?? '']),
                 'repo_url'       => self::httpUrl((string) ($display['repo_url'] ?? ($base['repo_url'] ?? ''))),
+                'jed_url'        => self::jedUrl([$display['jed_url'] ?? '', self::seedJed()['products'][$element] ?? '']),
                 'tier'           => (int) ($pkg['is_public'] ?? 1) === 1 ? 'free' : 'pro',
+                // Says which package is meant when several share the element (StageIt 5 and 6).
+                'package_key'    => \is_string($pkg['package_key'] ?? null) ? (string) $pkg['package_key'] : '',
                 'self'           => !empty($base['self']) || $element === 'pkg_csextensionmanager',
                 'available'      => !empty($pkg['version']),
                 'latest_version' => (string) ($pkg['version'] ?? ''),
@@ -469,6 +549,7 @@ final class CatalogHelper
                 'icon'           => self::iconUrl('', 'mcp-addon.svg'),
                 'product_url'    => self::addonPageUrl((string) ($addon['key'] ?? ''), $title),
                 'docs_url'       => self::addonDocsUrl($addon),
+                'jed_url'        => self::jedUrl([$addon['jed_url'] ?? '', self::seedJed()['addons'][(string) ($addon['key'] ?? '')] ?? '']),
                 'tier'           => $tier,
                 'available'      => (bool) ($addon['available'] ?? true) && (string) ($addon['version'] ?? '') !== '',
                 'latest_version' => (string) ($addon['version'] ?? ''),
@@ -517,6 +598,7 @@ final class CatalogHelper
             'stability'      => (string) $parsed['stability'],
             'denied'         => (string) $parsed['denied'],
             'info_url'       => self::httpUrl((string) $parsed['info_url']),
+            'security_releases' => (array) ($parsed['security_releases'] ?? []),
             // A paid download URL means the store treats it as Pro.
             'tier'           => str_contains((string) $parsed['download_url'], 'task=api.download') ? 'pro' : ($item['tier'] ?? 'free'),
         ]);
@@ -580,6 +662,57 @@ final class CatalogHelper
     }
 
     /**
+     * The bundled JED listings: product element => URL, add-on key => URL.
+     *
+     * @return  array{products: array<string, string>, addons: array<string, string>}
+     *
+     * @since   0.2.0
+     */
+    private static function seedJed(): array
+    {
+        static $jed = null;
+
+        if ($jed !== null) {
+            return $jed;
+        }
+
+        $file = JPATH_ADMINISTRATOR . '/components/com_csextensionmanager/catalog/seed.json';
+        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        $jed  = ['products' => [], 'addons' => []];
+
+        foreach (['products' => 'jed_products', 'addons' => 'jed_addons'] as $to => $from) {
+            foreach ((array) ($data[$from] ?? []) as $name => $url) {
+                $jed[$to][(string) $name] = (string) $url;
+            }
+        }
+
+        return $jed;
+    }
+
+    /**
+     * The first of these that is a JED listing: https on
+     * extensions.joomla.org, nothing else.
+     *
+     * @param   array<int, mixed>  $urls  Candidates, best first.
+     *
+     * @return  string  Empty when none is.
+     *
+     * @since   0.2.0
+     */
+    public static function jedUrl(array $urls): string
+    {
+        foreach ($urls as $url) {
+            $url = trim((string) $url);
+
+            if (preg_match('#^https://extensions\.joomla\.org/extension/[a-z0-9-]+/(\#reviews)?$#', $url)) {
+                return $url;
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * Where an MCP add-on's documentation button goes: a link the store gives,
      * else the add-on's own page, else the MCP for J manual.
      *
@@ -640,6 +773,7 @@ final class CatalogHelper
             'product_url' => self::httpUrl((string) ($base['product_url'] ?? '')),
             'docs_url'    => self::firstUrl([$base['docs_url'] ?? '', self::seedDocs()['products'][(string) $base['element']] ?? '']),
             'repo_url'    => self::httpUrl((string) ($base['repo_url'] ?? '')),
+            'jed_url'     => self::jedUrl([self::seedJed()['products'][(string) $base['element']] ?? '']),
             'self'        => !empty($base['self']),
         ]);
     }
@@ -674,7 +808,9 @@ final class CatalogHelper
             'product_url'     => '',
             'docs_url'        => '',
             'repo_url'        => '',
+            'jed_url'         => '',
             'tier'            => 'free',
+            'package_key'     => '',
             'self'            => false,
             'available'       => false,
             'latest_version'  => '',
@@ -686,6 +822,8 @@ final class CatalogHelper
             'stability'       => 'stable',
             'denied'          => '',
             'info_url'        => '',
+            // Null until the item's update feed has been read.
+            'security_releases' => null,
             'changelog_url'   => StoreClient::changelogUrl($element),
             'requires'        => [],
             'target'          => null,
@@ -711,7 +849,7 @@ final class CatalogHelper
     {
         return array_intersect_key($item, array_flip([
             'available', 'latest_version', 'download_url', 'sha256', 'targetplatform',
-            'php_minimum', 'stability', 'denied', 'info_url', 'tier',
+            'php_minimum', 'stability', 'denied', 'info_url', 'tier', 'security_releases',
         ]));
     }
 

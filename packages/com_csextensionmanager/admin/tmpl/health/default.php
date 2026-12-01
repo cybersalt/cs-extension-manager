@@ -12,6 +12,8 @@
 
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\DisplayHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\HealthHelper;
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\StateHelper;
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\SupportHelper;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
@@ -29,6 +31,7 @@ $fixUrl    = Route::_('index.php?option=com_csextensionmanager&task=health.fix',
 $fixAllUrl = Route::_('index.php?option=com_csextensionmanager&task=health.fixall', false);
 $hideUrl   = Route::_('index.php?option=com_csextensionmanager&task=health.dismiss', false);
 $unhideUrl = Route::_('index.php?option=com_csextensionmanager&task=health.undismiss', false);
+$counts    = StateHelper::counts($this->items);
 $needsInstall = ['reinstall', 'install_parent', 'enable_extension'];
 
 $severityLabel = [
@@ -65,6 +68,9 @@ $severityLabel = [
             <?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_HEALTH_ALL_GOOD')); ?>
         </div>
     <?php else : ?>
+        <?php if ($this->canInstall && $counts['security_ready'] > 0) : ?>
+            <div class="mb-3"><?php echo DisplayHelper::securityButton($counts); ?></div>
+        <?php endif; ?>
         <?php if ($this->canFix && $this->safeFixCount > 0) : ?>
             <form method="post" action="<?php echo $this->escape($fixAllUrl); ?>" class="mb-3 csem-busy-form">
                 <button type="submit" class="btn btn-success">
@@ -78,6 +84,8 @@ $severityLabel = [
 
         <?php $lastSeverity = ''; ?>
         <?php foreach ($this->issues as $issue) : ?>
+            <?php $isSecurity = $issue['check'] === 'security_update'; ?>
+            <?php $issueItem  = $this->items[$issue['item_key']] ?? null; ?>
             <?php if ($issue['severity'] !== $lastSeverity) : ?>
                 <?php $lastSeverity = $issue['severity']; ?>
                 <h2 class="h5 mt-3" id="csem-sev-<?php echo $this->escape($lastSeverity); ?>"><?php echo $this->escape(Text::_($severityLabel[$lastSeverity][1])); ?></h2>
@@ -87,12 +95,27 @@ $severityLabel = [
                     <div class="flex-grow-1 min-w-0">
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <span class="badge <?php echo $severityLabel[$issue['severity']][0]; ?>"><?php echo $this->escape(Text::_($severityLabel[$issue['severity']][1] . '_ONE')); ?></span>
+                            <?php echo $isSecurity ? DisplayHelper::securityBadge() : ''; ?>
                             <strong><?php echo $this->escape($issue['title']); ?></strong>
                         </div>
                         <p class="small mb-0 mt-1 text-break"><?php echo $this->escape($issue['message']); ?></p>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                    <?php if ($issue['fix'] !== '' && $this->canFix && (!in_array($issue['fix'], $needsInstall, true) || $this->canInstall)) : ?>
+                    <?php if (in_array($issue['check'], ['not_activated', 'activation_denied'], true) && $issueItem !== null) : ?>
+                        <?php if ($this->canInstall) : ?>
+                            <?php echo DisplayHelper::activateButton($issueItem); ?>
+                        <?php endif; ?>
+                        <?php if ($issue['check'] === 'activation_denied' && $issueItem['link']['renewal_url'] !== '') : ?>
+                            <a class="btn btn-sm btn-primary" href="<?php echo $this->escape($issueItem['link']['renewal_url']); ?>" target="_blank" rel="noopener noreferrer"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_RENEW')); ?></a>
+                        <?php endif; ?>
+                        <a class="btn btn-sm btn-secondary" href="<?php echo $this->escape($issueItem['link']['signup_url'] !== '' ? $issueItem['link']['signup_url'] : SupportHelper::PLANS_URL); ?>" target="_blank" rel="noopener noreferrer"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_PLANS')); ?></a>
+                    <?php elseif ($issue['check'] === 'addon_available' && $issueItem !== null) : ?>
+                        <?php echo DisplayHelper::primaryButton($issueItem, DisplayHelper::primaryAction($issueItem, $this->canInstall)); ?>
+                        <?php echo DisplayHelper::docsButton($issueItem); ?>
+                    <?php elseif ($isSecurity && $issueItem !== null) : ?>
+                        <?php echo DisplayHelper::primaryButton($issueItem, DisplayHelper::primaryAction($issueItem, $this->canInstall)); ?>
+                        <button type="button" class="btn btn-sm btn-secondary" data-csem-changelog="<?php echo $this->escape($issue['item_key']); ?>"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_BTN_WHATS_NEW')); ?><span class="visually-hidden"> <?php echo $this->escape($issue['title']); ?></span></button>
+                    <?php elseif ($issue['fix'] !== '' && $this->canFix && (!in_array($issue['fix'], $needsInstall, true) || $this->canInstall)) : ?>
                         <form method="post" action="<?php echo $this->escape($fixUrl); ?>" class="csem-busy-form">
                             <input type="hidden" name="issue" value="<?php echo $this->escape($issue['id']); ?>">
                             <button type="submit" class="btn btn-sm <?php echo in_array($issue['fix'], $needsInstall, true) ? 'btn-primary' : 'btn-success'; ?>">
@@ -101,6 +124,9 @@ $severityLabel = [
                             <?php echo HTMLHelper::_('form.token'); ?>
                         </form>
                     <?php elseif ($issue['check'] === 'addon_target_missing' && $this->canInstall) : ?>
+                        <?php if ($issueItem !== null && is_array($issueItem['target']) && DisplayHelper::hasVendor($issueItem['target'])) : ?>
+                            <a class="btn btn-sm btn-secondary" href="<?php echo $this->escape($issueItem['target']['vendor_url']); ?>" target="_blank" rel="noopener noreferrer"><?php echo $this->escape(Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_GET_TARGET', $issueItem['target']['display_name'])); ?></a>
+                        <?php endif; ?>
                         <button type="button" class="btn btn-sm btn-outline-danger" data-csem-uninstall="<?php echo $this->escape($issue['item_key']); ?>">
                             <?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_HEALTH_UNINSTALL')); ?>
                         </button>

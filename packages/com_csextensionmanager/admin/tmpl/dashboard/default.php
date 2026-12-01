@@ -31,6 +31,7 @@ $url = static fn (string $query): string => Route::_('index.php?option=com_csext
 $templateCount = TemplatesHelper::count($this->templates['brands']);
 $brandNames    = implode(' · ', array_column($this->templates['brands'], 'name'));
 $updates       = (int) $this->counts['update'];
+$security      = (int) $this->counts['security'];
 $last          = $this->recent[0] ?? null;
 
 $tiles = [
@@ -41,9 +42,9 @@ $tiles = [
         'value' => (int) $this->counts['installed'],
         'unit'  => Text::_('COM_CSEXTENSIONMANAGER_DASH_INSTALLED'),
         'line'  => $updates > 0
-            ? Text::plural('COM_CSEXTENSIONMANAGER_DASH_UPDATES_N', $updates)
+            ? Text::plural('COM_CSEXTENSIONMANAGER_DASH_UPDATES_N', $updates) . ($security > 0 ? ' · ' . Text::plural('COM_CSEXTENSIONMANAGER_DASH_SECURITY_N', $security) : '')
             : Text::sprintf('COM_CSEXTENSIONMANAGER_DASH_MORE_N', (int) $this->counts['available']),
-        'tone'  => $updates > 0 ? 'success' : 'primary',
+        'tone'  => $security > 0 ? 'danger' : ($updates > 0 ? 'success' : 'primary'),
     ],
     [
         'href'  => $url('view=templates'),
@@ -80,7 +81,7 @@ $tiles = [
 ?>
 <div class="csem csem-dashboard" id="csem">
 
-    <?php echo DisplayHelper::navBar('dashboard', ['extensions' => $updates, 'health' => $this->issueCount], ['health' => DisplayHelper::healthBadgeClass($this->issueTone)]); ?>
+    <?php echo DisplayHelper::navBar('dashboard', ['extensions' => $updates, 'health' => $this->issueCount], DisplayHelper::navBadgeClasses($this->counts, $this->issueTone)); ?>
 
     <div class="row g-3 mb-4">
         <?php foreach ($tiles as $tile) : ?>
@@ -103,9 +104,10 @@ $tiles = [
 
     <div class="row g-3 mb-4">
         <div class="col-12 col-lg-7">
-            <div class="card mb-3">
+            <div class="card mb-3<?php echo $security > 0 ? ' csem-attention-security' : ''; ?>">
                 <div class="card-header d-flex flex-wrap align-items-center gap-2">
                     <h2 class="h5 mb-0 flex-grow-1"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_SECTION_ATTENTION')); ?></h2>
+                    <?php echo $this->canInstall ? DisplayHelper::securityButton($this->counts, 'btn-sm') : ''; ?>
                     <?php if ($this->canInstall && $updates > 0) : ?>
                         <button type="button" class="btn btn-sm btn-success" data-csem-update-all>
                             <span class="icon-upload" aria-hidden="true"></span>
@@ -122,14 +124,34 @@ $tiles = [
                 <?php else : ?>
                     <ul class="list-group list-group-flush">
                         <?php foreach ($this->attention as $item) : ?>
-                            <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                            <?php $isSecurity = $item['security_severity'] > 0; ?>
+                            <?php $activation = DisplayHelper::activationNote($item); ?>
+                            <li class="list-group-item d-flex flex-wrap align-items-center gap-2<?php echo $isSecurity ? ' csem-security' : ''; ?>">
                                 <img class="csem-icon csem-icon-sm" src="<?php echo $this->escape(CatalogHelper::iconSrc($item)); ?>" width="28" height="28" alt="" loading="lazy">
                                 <div class="flex-grow-1 min-w-0">
                                     <strong><?php echo $this->escape($item['title']); ?></strong>
-                                    <span class="small text-body-secondary"><?php echo $this->escape($item['installed_version']); ?> → <?php echo $this->escape($item['latest_version']); ?></span>
+                                    <?php // On the list only to be activated: no version change to show. ?>
+                                    <?php if ($activation === null || $item['status'] === 'update') : ?>
+                                        <span class="small text-body-secondary"><?php echo $this->escape($item['installed_version']); ?> → <?php echo $this->escape($item['latest_version']); ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($activation !== null) : ?>
+                                        <div class="small <?php echo $activation[0]; ?>"><span class="icon-key" aria-hidden="true"></span> <?php echo $this->escape($activation[1]); ?></div>
+                                    <?php endif; ?>
+                                    <?php if ($isSecurity) : ?>
+                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                                            <?php echo DisplayHelper::securityBadge(); ?>
+                                            <span class="small"><?php echo $this->escape(Text::sprintf('COM_CSEXTENSIONMANAGER_SECURITY_SEVERITY', DisplayHelper::severityLabel($item))); ?></span>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
-                                <?php echo DisplayHelper::primaryButton($item, DisplayHelper::primaryAction($item, $this->canInstall)); ?>
-                                <?php echo DisplayHelper::docsButton($item); ?>
+                                <?php // The buttons wrap as one group, never one by one. ?>
+                                <div class="d-flex align-items-center gap-2 ms-auto text-nowrap">
+                                    <?php echo DisplayHelper::primaryButton($item, DisplayHelper::primaryAction($item, $this->canInstall)); ?>
+                                    <?php if ($isSecurity) : ?>
+                                        <button type="button" class="btn btn-sm btn-secondary" data-csem-changelog="<?php echo $this->escape((string) $item['key']); ?>"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_BTN_WHATS_NEW')); ?><span class="visually-hidden"> <?php echo $this->escape($item['title']); ?></span></button>
+                                    <?php endif; ?>
+                                    <?php echo DisplayHelper::docsButton($item); ?>
+                                </div>
                             </li>
                         <?php endforeach; ?>
                     </ul>
@@ -196,6 +218,8 @@ $tiles = [
     <?php endif; ?>
 
     <p class="small text-body-secondary"><?php echo $this->escape(DisplayHelper::catalogLine($this->catalog)); ?></p>
+
+    <?php echo DisplayHelper::rateCard(); ?>
 
     <?php echo DisplayHelper::supportPanel(); ?>
 </div>

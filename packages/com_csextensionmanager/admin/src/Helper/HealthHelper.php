@@ -115,17 +115,6 @@ final class HealthHelper
                         if ((int) $site->enabled !== 1) {
                             $issues[] = self::issue('update_site_disabled', self::SEVERITY_WARNING, $item, Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_UPDATE_SITE_DISABLED', $title), 'enable_update_site', (int) $site->update_site_id);
                         }
-
-                        if ($item['tier'] === 'pro' && $account['dlid'] !== '' && (int) ParamsHelper::get()->get('sync_update_sites', 1) === 1 && !str_contains((string) $site->extra_query, $account['dlid'])) {
-                            $issues[] = self::issue(
-                                'dlid_missing',
-                                self::SEVERITY_WARNING,
-                                $item,
-                                Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_DLID_MISSING', $title),
-                                'sync_dlid',
-                                (int) $site->update_site_id
-                            );
-                        }
                     }
 
                     if (\count($linked) > 1) {
@@ -133,9 +122,37 @@ final class HealthHelper
                     }
                 }
 
-                if ($item['tier'] === 'pro' && $account['dlid'] === '') {
-                    $issues[] = self::issue('no_dlid', self::SEVERITY_DANGER, $item, Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_NO_DLID', $title), '', 0, 'index.php?option=com_csextensionmanager&view=dashboard#cs-account');
+                // --- Pro: activated on this site? ---------------------------------
+                // Each Pro extension needs a download ID that works for it on its own
+                // update site; which one (its own link, MCP for J's, ours) doesn't matter.
+                $link = $item['tier'] === 'pro' && \is_array($item['link'] ?? null) ? $item['link'] : null;
+
+                if ($link !== null && $link['state'] === ProLinkHelper::STATE_SYNC && $hasFeed && (int) ParamsHelper::get()->get('sync_update_sites', 1) === 1) {
+                    $issues[] = self::issue('dlid_missing', self::SEVERITY_WARNING, $item, Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_DLID_MISSING', $title), 'sync_dlid', $id);
+                } elseif ($link !== null && $link['state'] === ProLinkHelper::STATE_UNLINKED) {
+                    $issues[] = self::issue('not_activated', self::SEVERITY_DANGER, $item, Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_NOT_ACTIVATED', $title), '', 0);
+                } elseif ($link !== null && $link['state'] === ProLinkHelper::STATE_DENIED) {
+                    $issues[] = self::issue(
+                        'activation_denied',
+                        self::SEVERITY_WARNING,
+                        $item,
+                        Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_ACTIVATION_DENIED', $title, $link['message'] !== '' ? $link['message'] : Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_STATE_PROBLEM_DESC')),
+                        '',
+                        0
+                    );
                 }
+            }
+
+            // --- Security updates -----------------------------------------------
+            if ($item['security_severity'] > 0) {
+                $message = Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_SECURITY_UPDATE', $title, (string) $item['latest_version'], (string) $item['installed_version'], DisplayHelper::severityLabel($item));
+
+                if (!$item['compatible']) {
+                    $message .= ' ' . (string) $item['incompatible_reason'];
+                }
+
+                // No fix here: the page shows the extension's own button (update, renew or not compatible).
+                $issues[] = self::issue('security_update', self::SEVERITY_DANGER, $item, $message, '', 0);
             }
 
             // --- Package integrity ---------------------------------------------
@@ -181,9 +198,31 @@ final class HealthHelper
             }
 
             // --- Updates this site can't take -----------------------------------
-            if ($item['available'] && !$item['compatible'] && version_compare((string) $item['latest_version'], (string) $item['installed_version'], '>')) {
+            if ($item['security_severity'] === 0 && $item['available'] && !$item['compatible'] && version_compare((string) $item['latest_version'], (string) $item['installed_version'], '>')) {
                 $issues[] = self::issue('incompatible_update', self::SEVERITY_INFO, $item, Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_INCOMPATIBLE_UPDATE', $title, (string) $item['latest_version'], (string) $item['incompatible_reason']), '', 0);
             }
+        }
+
+        // --- MCP for J add-ons for extensions this site has ------------------------
+        // Only once MCP for J is here: without it the add-ons do nothing.
+        foreach ($items as $item) {
+            if (
+                $item['installed'] || $item['group'] !== CatalogHelper::GROUP_ADDON || !$item['available']
+                || $item['target_installed'] !== true || $item['superseded_name'] !== '' || $item['requires_missing'] !== []
+            ) {
+                continue;
+            }
+
+            $message = $item['target']['element'] === 'vmt-et'
+                ? Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_ADDON_AVAILABLE_VMTET', (string) $item['title'])
+                : Text::sprintf('COM_CSEXTENSIONMANAGER_HEALTH_ADDON_AVAILABLE', (string) $item['title'], (string) $item['target']['display_name']);
+
+            if ($item['tier'] === 'pro' && !$item['entitled']) {
+                $message .= ' ' . Text::_('COM_CSEXTENSIONMANAGER_HEALTH_ADDON_AVAILABLE_PRO');
+            }
+
+            // No fix: the page shows the add-on's own Install / Get it button.
+            $issues[] = self::issue('addon_available', self::SEVERITY_INFO, $item, $message, '', 0);
         }
 
         // --- Packages missing, children left behind -------------------------------
@@ -360,7 +399,7 @@ final class HealthHelper
 
                 case 'repair_update_site':
                     $location = StoreClient::updateXmlUrl((string) $item['element']);
-                    $dlid     = AccountHelper::getDlid();
+                    $dlid     = ProLinkHelper::dlidFor($item);
 
                     if ($dlid !== '' && (int) ParamsHelper::get()->get('sync_update_sites', 1) === 1) {
                         $location = StoreClient::withQueryParam($location, 'dlid', $dlid);
@@ -536,7 +575,7 @@ final class HealthHelper
      *
      * @since   0.1.0
      */
-    private static function feedElement(string $location): string
+    public static function feedElement(string $location): string
     {
         parse_str((string) parse_url(html_entity_decode($location, ENT_QUOTES | ENT_HTML5), PHP_URL_QUERY), $query);
 
@@ -672,7 +711,7 @@ final class HealthHelper
             }
         }
 
-        $dlid     = AccountHelper::getDlid();
+        $dlid     = ProLinkHelper::dlidFor($item);
         $sync     = $dlid !== '' && (int) ParamsHelper::get()->get('sync_update_sites', 1) === 1;
         $location = StoreClient::updateXmlUrl((string) $item['element']);
 

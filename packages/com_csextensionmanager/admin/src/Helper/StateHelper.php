@@ -66,8 +66,18 @@ final class StateHelper
 
         $children    = InstalledHelper::childrenOf($packageIds);
         $includeBeta = (int) ParamsHelper::get()->get('include_beta', 0) === 1;
-        $account     = AccountHelper::getState();
         $result      = [];
+
+        // Whether each installed Pro extension has a download ID that works for it.
+        $links = ProLinkHelper::states(array_map(static function (array $item) use ($rows): array {
+            $row = $rows[$item['key']] ?? null;
+
+            return array_merge($item, [
+                'installed'    => $row !== null,
+                'in_package'   => $row !== null && (int) $row->package_id > 0,
+                'extension_id' => $row !== null ? (int) $row->extension_id : 0,
+            ]);
+        }, $items));
 
         foreach ($items as $key => $item) {
             $row = $rows[$key] ?? null;
@@ -116,12 +126,26 @@ final class StateHelper
             // Beta builds only count as updates when Options allow them.
             $item['beta_hidden'] = ($item['stability'] ?? 'stable') !== 'stable' && !$includeBeta;
 
-            $item['entitled']       = AccountHelper::isEntitled($item);
-            $item['needs_download_id'] = ($item['tier'] ?? 'free') === 'pro' && $account['dlid'] === '';
+            $item['link']     = $links[$key] ?? null;
+            $item['entitled'] = AccountHelper::isEntitled($item);
+
+            // What the store said about this extension's own ID beats the site-wide guess.
+            if (\is_array($item['link']) && $item['link']['state'] !== ProLinkHelper::STATE_UNKNOWN) {
+                $item['entitled'] = \in_array($item['link']['state'], [ProLinkHelper::STATE_LINKED, ProLinkHelper::STATE_SYNC], true);
+            }
+
+            $item['needs_download_id'] = ($item['tier'] ?? 'free') === 'pro' && ProLinkHelper::dlidFor($item) === '';
             $item['status']         = self::status($item);
             $item['update_type']    = $item['status'] === self::STATUS_UPDATE
                 ? self::updateType((string) $item['installed_version'], (string) $item['latest_version'])
                 : '';
+
+            $security = $item['status'] === self::STATUS_UPDATE
+                ? self::securityUpdate((array) ($item['security_releases'] ?? []), (string) $item['installed_version'], (string) $item['latest_version'])
+                : ['severity' => 0, 'versions' => []];
+
+            $item['security_severity'] = $security['severity'];
+            $item['security_versions'] = $security['versions'];
 
             $result[$key] = $item;
         }
@@ -163,7 +187,7 @@ final class StateHelper
      */
     public static function counts(array $items): array
     {
-        $counts = ['all' => 0, 'installed' => 0, 'update' => 0, 'available' => 0, 'broken' => 0, 'pro' => 0, 'addons' => 0];
+        $counts = ['all' => 0, 'installed' => 0, 'update' => 0, 'available' => 0, 'broken' => 0, 'pro' => 0, 'addons' => 0, 'security' => 0, 'security_ready' => 0];
 
         foreach ($items as $item) {
             $counts['all']++;
@@ -173,6 +197,9 @@ final class StateHelper
             $counts['broken']    += $item['status'] === self::STATUS_BROKEN ? 1 : 0;
             $counts['pro']       += $item['tier'] === 'pro' ? 1 : 0;
             $counts['addons']    += $item['group'] === CatalogHelper::GROUP_ADDON ? 1 : 0;
+            $counts['security']  += $item['security_severity'] > 0 ? 1 : 0;
+            // The ones this site can install now.
+            $counts['security_ready'] += $item['security_severity'] > 0 && $item['entitled'] && $item['compatible'] ? 1 : 0;
         }
 
         return $counts;
@@ -198,6 +225,46 @@ final class StateHelper
         }
 
         return $b[1] !== $a[1] ? 'minor' : 'patch';
+    }
+
+    /**
+     * Does updating bring a security release this site doesn't have yet?
+     *
+     * The latest version doesn't have to be one itself: a security release
+     * between the installed and the latest version counts too.
+     *
+     * @param   array<int, array<string, mixed>>  $releases   FeedParser::parseUpdate() security_releases.
+     * @param   string                            $installed  Installed version.
+     * @param   string                            $latest     Latest version.
+     *
+     * @return  array{severity: int, versions: string[]}  Highest severity (0 = not a security update), and the security releases it brings, newest first.
+     *
+     * @since   0.2.0
+     */
+    public static function securityUpdate(array $releases, string $installed, string $latest): array
+    {
+        $severity = 0;
+        $versions = [];
+
+        foreach ($releases as $release) {
+            $version = (string) ($release['version'] ?? '');
+
+            if (
+                $version === ''
+                || version_compare($version, $installed, '<=')
+                || version_compare($version, $latest, '>')
+                || !FeedParser::matchesPlatform((string) ($release['platform'] ?? ''))
+            ) {
+                continue;
+            }
+
+            $severity   = max($severity, (int) ($release['severity'] ?? 0));
+            $versions[] = $version;
+        }
+
+        usort($versions, static fn (string $a, string $b): int => version_compare($b, $a));
+
+        return ['severity' => min(4, $severity), 'versions' => $versions];
     }
 
     /**

@@ -83,7 +83,10 @@ krsort($versions);
             <div class="row g-2 align-items-center">
                 <div class="col-12 col-lg-4">
                     <label class="visually-hidden" for="csem-tpl-search"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_TEMPLATES_SEARCH')); ?></label>
-                    <input type="search" class="form-control" id="csem-tpl-search" placeholder="<?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_TEMPLATES_SEARCH')); ?>" autocomplete="off">
+                    <div class="input-group">
+                        <input type="search" class="form-control" id="csem-tpl-search" placeholder="<?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_TEMPLATES_SEARCH')); ?>" autocomplete="off">
+                        <button type="button" class="btn btn-secondary" data-csem-tpl-clear><?php echo $this->escape(Text::_('JSEARCH_FILTER_CLEAR')); ?></button>
+                    </div>
                 </div>
                 <div class="col-6 col-lg-2">
                     <label class="visually-hidden" for="csem-tpl-brand"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_TEMPLATES_FILTER_BRAND')); ?></label>
@@ -139,7 +142,6 @@ krsort($versions);
 
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             <p class="mb-0 small text-body-secondary flex-grow-1" data-csem-tpl-showing aria-live="polite"><?php echo $this->escape(Text::sprintf('COM_CSEXTENSIONMANAGER_TEMPLATES_SHOWING', $total, $total)); ?></p>
-            <button type="button" class="btn btn-sm btn-link" data-csem-tpl-clear><?php echo $this->escape(Text::_('JSEARCH_FILTER_CLEAR')); ?></button>
         </div>
 
         <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-4 g-3" data-csem-tpl-grid>

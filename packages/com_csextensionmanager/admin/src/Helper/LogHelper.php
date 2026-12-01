@@ -181,6 +181,11 @@ final class LogHelper
         if ($status === self::STATUS_SUCCESS && \in_array($action, [self::ACTION_INSTALL, self::ACTION_UPDATE, self::ACTION_DOWNGRADE, self::ACTION_REINSTALL, self::ACTION_UNINSTALL], true)) {
             self::actionLog($action, $title !== '' ? $title : $element, $toVersion !== '' ? $toVersion : $fromVersion);
         }
+
+        // An extension activated on this site ("Activate <name>"), not the site-wide account card.
+        if ($status === self::STATUS_SUCCESS && $action === self::ACTION_ACCOUNT && $element !== '') {
+            self::actionLog($action, $title !== '' ? $title : $element, '');
+        }
     }
 
     /**

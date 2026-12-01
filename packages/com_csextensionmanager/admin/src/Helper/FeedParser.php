@@ -89,7 +89,40 @@ final class FeedParser
             'stability'      => \in_array('stable', $tags, true) || $tags === [] ? 'stable' : (string) $tags[0],
             'denied'         => $denied,
             'info_url'       => isset($update->infourl) ? trim((string) $update->infourl) : '',
+            'security_releases' => self::securityReleases($doc),
         ];
+    }
+
+    /**
+     * The security releases an update feed lists: the latest version when it
+     * is one, and earlier ones a site may have skipped.
+     *
+     * @param   \SimpleXMLElement  $doc  The <updates> element.
+     *
+     * @return  array<int, array{version: string, severity: int, platform: string}>  Severity 1 (low) to 4 (critical).
+     *
+     * @since   0.2.0
+     */
+    private static function securityReleases(\SimpleXMLElement $doc): array
+    {
+        $releases = [];
+
+        foreach ($doc->update as $update) {
+            $severity = (int) ($update->security ?? 0);
+            $version  = trim((string) $update->version);
+
+            if ($version === '' || $severity < 1 || $severity > 4) {
+                continue;
+            }
+
+            $releases[] = [
+                'version'  => $version,
+                'severity' => $severity,
+                'platform' => isset($update->targetplatform) ? trim((string) $update->targetplatform['version']) : '',
+            ];
+        }
+
+        return $releases;
     }
 
     /**

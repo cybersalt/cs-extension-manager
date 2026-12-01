@@ -79,6 +79,7 @@ final class UpdateRunner
                 'to'    => (string) $item['latest_version'],
                 'type'  => (string) $item['update_type'],
                 'note'  => '',
+                'security' => $item['security_severity'] > 0 ? DisplayHelper::severityLabel($item) : '',
             ];
 
             // Check-only mode: just report it.
@@ -162,7 +163,8 @@ final class UpdateRunner
 
         $app      = Factory::getApplication();
         $siteName = (string) $app->get('sitename', Uri::root());
-        $subject  = Text::sprintf('COM_CSEXTENSIONMANAGER_MAIL_SUBJECT', $siteName);
+        $security = array_filter(array_column(array_merge($outstanding, $summary['failed']), 'security')) !== [];
+        $subject  = Text::sprintf($security ? 'COM_CSEXTENSIONMANAGER_MAIL_SUBJECT_SECURITY' : 'COM_CSEXTENSIONMANAGER_MAIL_SUBJECT', $siteName);
         $body     = self::body($summary, $siteName);
 
         try {
@@ -196,7 +198,7 @@ final class UpdateRunner
      */
     private static function body(array $summary, string $siteName): string
     {
-        $line = static fn (array $r): string => '  - ' . $r['title'] . ': ' . ($r['from'] !== '' ? $r['from'] : '?') . ' -> ' . $r['to'] . ($r['note'] !== '' ? '  (' . $r['note'] . ')' : '');
+        $line = static fn (array $r): string => '  - ' . ($r['security'] !== '' ? Text::sprintf('COM_CSEXTENSIONMANAGER_MAIL_SECURITY', $r['security']) . ' ' : '') . $r['title'] . ': ' . ($r['from'] !== '' ? $r['from'] : '?') . ' -> ' . $r['to'] . ($r['note'] !== '' ? '  (' . $r['note'] . ')' : '');
         $out  = Text::sprintf('COM_CSEXTENSIONMANAGER_MAIL_INTRO', $siteName, Uri::root()) . "\n\n";
 
         foreach (
@@ -211,7 +213,11 @@ final class UpdateRunner
                 continue;
             }
 
-            $out .= Text::_($heading) . "\n" . implode("\n", array_map($line, $summary[$group])) . "\n\n";
+            // Security updates first.
+            $rows = $summary[$group];
+            usort($rows, static fn (array $a, array $b): int => ($b['security'] !== '') <=> ($a['security'] !== ''));
+
+            $out .= Text::_($heading) . "\n" . implode("\n", array_map($line, $rows)) . "\n\n";
         }
 
         if ($summary['installed'] === [] && $summary['failed'] === [] && $summary['pending'] === [] && $summary['skipped'] === []) {

@@ -16,6 +16,7 @@ use Cybersalt\Component\Csextensionmanager\Administrator\Helper\AccountHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\CatalogHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\InstallHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\PermissionHelper;
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\ProLinkHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\StateHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\TaskHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\TemplatesHelper;
@@ -66,6 +67,51 @@ final class ExtensionsController extends BaseController
             'to'       => $result['to'],
             'messages' => $result['messages'],
             'self'     => !empty($item['self']),
+        ]);
+    }
+
+    /**
+     * "Activate <name> on this site" for an installed Pro extension that has
+     * no download ID that works for it. POST: key, email. The email goes to
+     * cybersalt.com only (StoreClient).
+     *
+     * @return  void
+     *
+     * @since   0.2.0
+     */
+    public function activate(): void
+    {
+        // Same right as installing: it decides what this site may download.
+        $this->guardJson([PermissionHelper::class, 'requireInstall']);
+
+        $item = $this->requestedItem();
+
+        if ($item === null || !$item['installed'] || $item['in_package'] || $item['tier'] !== 'pro') {
+            $this->sendJson(false, Text::_('COM_CSEXTENSIONMANAGER_UNKNOWN_ITEM'), [], 404);
+        }
+
+        if (!ProLinkHelper::activatesHere($item)) {
+            $this->sendJson(false, Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_IN_MCPFORJ_DESC'));
+        }
+
+        // Never replace a link that works, or one the store couldn't be asked about.
+        $state = \is_array($item['link']) ? $item['link']['state'] : '';
+
+        if (\in_array($state, [ProLinkHelper::STATE_LINKED, ProLinkHelper::STATE_SYNC], true)) {
+            $this->sendJson(false, Text::sprintf('COM_CSEXTENSIONMANAGER_ACTIVATE_ALREADY', $item['title']), ['linked' => true]);
+        }
+
+        if (!\in_array($state, [ProLinkHelper::STATE_UNLINKED, ProLinkHelper::STATE_DENIED], true)) {
+            $this->sendJson(false, Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_TRY_LATER'));
+        }
+
+        $result = ProLinkHelper::activate($item, $this->input->post->getString('email', ''));
+
+        $this->sendJson($result['ok'], $result['message'], [
+            'linked'      => $result['linked'],
+            'state'       => $result['state'],
+            'renewal_url' => $result['renewal_url'],
+            'signup_url'  => $result['signup_url'],
         ]);
     }
 
@@ -187,12 +233,14 @@ final class ExtensionsController extends BaseController
         $counts = StateHelper::counts(StateHelper::enrich(CatalogHelper::get()['items']));
         $amount = $counts['update'] + $counts['broken'];
 
+        $security = $counts['security'] > 0 ? ' ' . Text::plural('COM_CSEXTENSIONMANAGER_QUICKICON_SECURITY_N', $counts['security']) : '';
+
         $this->sendJson(true, '', [
             'amount' => $amount,
             'name'   => $amount > 0
-                ? Text::plural('COM_CSEXTENSIONMANAGER_QUICKICON_UPDATES', $amount)
+                ? Text::plural('COM_CSEXTENSIONMANAGER_QUICKICON_UPDATES', $amount) . $security
                 : Text::_('COM_CSEXTENSIONMANAGER_QUICKICON_UPTODATE'),
-            'sronly' => Text::plural('COM_CSEXTENSIONMANAGER_QUICKICON_SRONLY', $amount),
+            'sronly' => Text::plural('COM_CSEXTENSIONMANAGER_QUICKICON_SRONLY', $amount) . $security,
         ]);
     }
 
@@ -251,6 +299,7 @@ final class ExtensionsController extends BaseController
 
         $catalog = CatalogHelper::get(true);
         TemplatesHelper::get(true);
+        ProLinkHelper::clearCache();
 
         if (AccountHelper::getDlid() !== '') {
             AccountHelper::verify(true);

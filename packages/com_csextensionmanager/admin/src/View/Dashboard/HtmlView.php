@@ -13,6 +13,7 @@ namespace Cybersalt\Component\Csextensionmanager\Administrator\View\Dashboard;
 \defined('_JEXEC') or die;
 
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\AccountHelper;
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\DisplayHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\LogHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\PermissionHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\StateHelper;
@@ -106,8 +107,11 @@ final class HtmlView extends BaseHtmlView
         $this->recent       = LogHelper::recent(5);
         $this->attention    = array_filter(
             $this->items,
-            static fn (array $i): bool => \in_array($i['status'], [StateHelper::STATUS_UPDATE, StateHelper::STATUS_BROKEN], true)
+            static fn (array $i): bool => \in_array($i['status'], [StateHelper::STATUS_UPDATE, StateHelper::STATUS_BROKEN], true) || DisplayHelper::needsActivation($i)
         );
+
+        // Security updates first, the most severe at the top; the rest keep their order.
+        uasort($this->attention, static fn (array $a, array $b): int => $b['security_severity'] <=> $a['security_severity']);
 
         // Four templates that change once a day, the same for everyone that day.
         $all = TemplatesHelper::flatten($this->templates['brands']);

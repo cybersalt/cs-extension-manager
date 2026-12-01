@@ -328,6 +328,10 @@ final class AccountHelper
      * store sees who's asking and can put the ID in the download URL it
      * returns). Rows that aren't Cybersalt feeds but carry the ID lose it.
      *
+     * A feed whose own ID works for it keeps it, and one made for that
+     * extension (here or on its own screen) wins over the site's main ID:
+     * see ProLinkHelper::wantedDlid().
+     *
      * @param   string  $previous  A download ID being retired, to scrub as well.
      *
      * @return  integer  Rows changed.
@@ -340,10 +344,9 @@ final class AccountHelper
             return 0;
         }
 
-        $dlid       = self::getDlid();
-        $extraQuery = $dlid === '' ? '' : 'dlid=' . $dlid;
-        $db         = Factory::getContainer()->get(DatabaseInterface::class);
-        $written    = 0;
+        $dlid    = self::getDlid();
+        $db      = Factory::getContainer()->get(DatabaseInterface::class);
+        $written = 0;
 
         try {
             $rows = $db->setQuery(
@@ -361,8 +364,8 @@ final class AccountHelper
             $isFeed   = StoreClient::isStoreUrl($location, ['api.updatexml']);
 
             if (!$isFeed) {
-                // Never leave an ID on a URL that isn't ours.
-                $carries = false;
+                // Never leave an ID on a URL that isn't ours: the site's, or one an extension was activated with.
+                $carries = ProLinkHelper::dlidsOn($location, (string) $row->extra_query) !== [];
 
                 foreach (array_filter([$dlid, $previous]) as $id) {
                     $carries = $carries || str_contains($location, $id) || str_contains((string) $row->extra_query, $id);
@@ -375,8 +378,10 @@ final class AccountHelper
                 $newLocation = StoreClient::withQueryParam($location, 'dlid', '');
                 $newExtra    = '';
             } else {
-                $newLocation = StoreClient::withQueryParam($location, 'dlid', $dlid);
-                $newExtra    = $extraQuery;
+                $current     = ProLinkHelper::dlidsOn($location, (string) $row->extra_query);
+                $want        = ProLinkHelper::wantedDlid(HealthHelper::feedElement($location), $current, $dlid, $previous);
+                $newLocation = StoreClient::withQueryParam($location, 'dlid', $want);
+                $newExtra    = $want === '' ? '' : 'dlid=' . $want;
             }
 
             if ($newLocation === $location && $newExtra === (string) $row->extra_query) {
@@ -413,7 +418,36 @@ final class AccountHelper
     {
         $host = preg_replace('/[^A-Za-z0-9.-]/', '', self::domain()) ?: 'site';
 
-        return gmdate('YmdHis') . '_' . substr($host, 0, 60) . '_' . bin2hex(random_bytes(3));
+        // 64 random bits, like the Release Manager client kit: the time and host
+        // can be guessed and sha256(email) is known to anyone with the address,
+        // so this is the download ID's only secret. Ids made before keep their 6 hex.
+        return gmdate('YmdHis') . '_' . substr($host, 0, 60) . '_' . bin2hex(random_bytes(8));
+    }
+
+    /**
+     * This site's host name, as the store's `domain` field wants it.
+     *
+     * @return  string
+     *
+     * @since   0.2.0
+     */
+    public static function siteDomain(): string
+    {
+        return self::domain();
+    }
+
+    /**
+     * The store's error text from a postJson() result, or the HTTP status.
+     *
+     * @param   array{code: int, json: array<string, mixed>|null, error: string|null}  $result  postJson() result.
+     *
+     * @return  string
+     *
+     * @since   0.2.0
+     */
+    public static function storeError(array $result): string
+    {
+        return self::serverError($result);
     }
 
     /**

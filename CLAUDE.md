@@ -21,6 +21,10 @@ packages/
 │   ├── StateHelper.php      Catalog + installed → status/compat/entitled/requires_missing/update_type. Hides add-ons per Options.
 │   ├── AccountHelper.php    Download ID: manual > own activation > MCP for J's pro_* params. register/linkemail/verifyaccess.
 │   │                        syncUpdateSites() stamps the dlid on every store feed (extra_query + location).
+│   ├── ProLinkHelper.php    Each Pro extension's own link (Tim 2026-11-25: "anchored on the email"). states() = does a dlid on
+│   │                        its feed work for it (api.verifyaccess, cached a day, `links.v1`); activate() = register + linkemail
+│   │                        for THAT package, dlid on its feed + its own link (client kit custom_data / ProActivation pro_*).
+│   │                        wantedDlid() decides what syncUpdateSites writes: never replaces a working or unknown foreign ID.
 │   ├── InstallHelper.php    install/uninstall/setEnabled/changelog. Fresh feed → store-only URL → SHA-256 → manifest identity check.
 │   ├── HealthHelper.php     check() + fix(). Fixes are re-validated by issue id; SAFE_FIXES are the only ones Fix all applies.
 │   ├── TaskHelper.php       The scheduled task: find/create (off)/enableEmails (Tim 2026-10-20: release emails are opt-in).
@@ -70,6 +74,8 @@ packages/
 Local throwaway Joomla 6.1.4 in WSL: `/home/root/csem-test/site`, http://localhost:8087, login in the vault note `04.knowledge/cs-extension-manager.md` (a clone of the Page Protector test site at :8086; its Page Protector plugin is disabled in the clone). Keep WSL alive with a background `sleep`. Install with `php cli/joomla.php extension:install --path=...` as www-data; run the task with `php cli/joomla.php scheduler:run --id=4`. The site has no sendmail, so task emails fail (logged) and go nowhere.
 
 `php tests/run.php` and `python3 tools/check-language.py` run without Joomla.
+
+Store answers for activation tests: `E:\tmp\csem-notes-2026-11-25\stub\` patches the **test site's copy** of StoreClient only (re-run deploy.sh to undo). Keep the stub out of `/tmp`: the site's web server has a private /tmp, so a stub there is silently skipped and requests reach the live store (happened 2026-11-26).
 
 ## Build
 

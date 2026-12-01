@@ -5,7 +5,7 @@
  * @copyright  Copyright (C) 2026 Cybersalt. All rights reserved.
  * @license    GNU General Public License version 2 or later
  *
- * Queue (lock-out), changelog and confirm modals. Filled in by media/js/admin.js.
+ * Queue (lock-out), changelog, confirm and activate-by-email modals. Filled in by media/js/admin.js.
  *
  * @var \Cybersalt\Component\Csextensionmanager\Administrator\View\Extensions\HtmlView $this
  */
@@ -62,6 +62,39 @@ use Joomla\CMS\Language\Text;
                 <button type="button" class="btn btn-danger" data-csem-confirm-ok><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_CONFIRM_OK')); ?></button>
             </div>
         </div>
+    </div>
+</div>
+
+<div class="modal fade csem-modal" id="csemActivateModal" tabindex="-1" aria-labelledby="csemActivateTitle" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" data-csem-activate-form>
+            <div class="modal-header">
+                <h3 class="modal-title h5" id="csemActivateTitle"></h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php echo $this->escape(Text::_('JCLOSE')); ?>"></button>
+            </div>
+            <div class="modal-body">
+                <p data-csem-activate-intro></p>
+                <div class="alert alert-warning small py-2" data-csem-activate-last hidden></div>
+                <div data-csem-activate-fields>
+                    <label for="csem-activate-email" class="form-label"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_EMAIL_LABEL')); ?></label>
+                    <input type="email" class="form-control" id="csem-activate-email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com">
+                    <p class="small text-body-secondary mt-2 mb-0"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_PRIVACY')); ?></p>
+                </div>
+                <div class="alert mb-0 mt-3" data-csem-activate-result role="status" aria-live="polite" hidden>
+                    <p class="mb-0" data-csem-activate-message></p>
+                </div>
+                <?php // Filled in from the store's answer; plain https links only (admin.js checks). ?>
+                <div class="d-flex flex-wrap gap-2 mt-3" data-csem-activate-links hidden>
+                    <a class="btn btn-sm btn-primary" data-csem-activate-renew target="_blank" rel="noopener noreferrer" hidden><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_RENEW')); ?></a>
+                    <a class="btn btn-sm btn-secondary" data-csem-activate-plans target="_blank" rel="noopener noreferrer" hidden><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACTIVATE_PLANS')); ?></a>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-csem-activate-close><?php echo $this->escape(Text::_('JCLOSE')); ?></button>
+                <button type="submit" class="btn btn-warning" data-csem-activate-submit><span class="icon-key" aria-hidden="true"></span> <?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_BTN_ACTIVATE')); ?></button>
+                <button type="button" class="btn btn-success" data-csem-activate-reload hidden><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_JS_RELOAD')); ?></button>
+            </div>
+        </form>
     </div>
 </div>
 

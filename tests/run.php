@@ -17,12 +17,15 @@ declare(strict_types=1);
 
 $src = __DIR__ . '/../packages/com_csextensionmanager/admin/src/Helper/';
 
+require $src . 'AccountHelper.php';
 require $src . 'FeedParser.php';
+require $src . 'ProLinkHelper.php';
 require $src . 'StateHelper.php';
 require $src . 'StoreClient.php';
 require $src . 'TemplatesHelper.php';
 
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\FeedParser;
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\ProLinkHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\StateHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\StoreClient;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\TemplatesHelper;
@@ -183,6 +186,58 @@ $check('docs links: every seed product has one', \count(array_filter(array_colum
 $check('docs links: all https on docs.cybersalt.com/extensions/', array_filter($docsUrls, static fn ($u): bool => !preg_match('#^https://docs\.cybersalt\.com/extensions/[a-z0-9-]+$#', (string) $u)) === []);
 $check('docs links: add-on pages are mcp-for-* pages, fallback is MCP for J', array_filter($seed['addon_docs'], static fn ($u): bool => !str_contains($u, '/extensions/mcp-for-')) === []
     && $seed['addon_docs_fallback'] === 'https://docs.cybersalt.com/extensions/mcp-for-j');
+
+// --- ProLinkHelper: is this Pro extension's feed linked? -------------------
+$jk      = 'pkg_csnewsletterjackknife';
+$seo     = 'csmcpforj4seo';
+$anchor  = 'csmcpforjpro';
+$ans     = static fn (array $a): array => ProLinkHelper::answer($a);
+$decide  = static fn (string $el, ?array $a, array $own = []): string => ProLinkHelper::decide($el, $a, $own);
+
+$check('linked: active for its own package', $decide($jk, $ans(['state' => 'active', 'extension_element' => $jk])) === ProLinkHelper::STATE_LINKED);
+$check('linked: listed in entitled_elements (à-la-carte add-on, anchor lapsed)', $decide($seo, $ans(['state' => 'lapsed', 'extension_element' => $anchor, 'entitled_elements' => [$seo]])) === ProLinkHelper::STATE_LINKED);
+$check('linked: element case ignored', $decide('PKG_X', $ans(['state' => 'active', 'extension_element' => 'pkg_x'])) === ProLinkHelper::STATE_LINKED);
+$check('not linked: active, but for another package (the anchor on Jackknife)', $decide($jk, $ans(['state' => 'active', 'extension_element' => $anchor, 'entitled_elements' => [$seo]])) === ProLinkHelper::STATE_UNLINKED);
+$check('not linked: not_a_member only gets free elements', $decide($jk, $ans(['state' => 'not_a_member', 'extension_element' => $jk, 'entitled_elements' => ['csmcpforjfree']])) === ProLinkHelper::STATE_DENIED);
+$check('denied: its own package lapsed', $decide($jk, $ans(['state' => 'lapsed', 'extension_element' => $jk])) === ProLinkHelper::STATE_DENIED);
+$check('denied: over the site limit', $decide($jk, $ans(['state' => 'over_limit', 'extension_element' => $jk])) === ProLinkHelper::STATE_DENIED);
+$check('denied: add-on refused through the All-Access plan', $decide($seo, $ans(['state' => 'lapsed', 'extension_element' => $anchor]), [$anchor]) === ProLinkHelper::STATE_DENIED);
+$check('unlinked: answer names no package (email_mismatch)', $decide($jk, $ans(['state' => 'email_mismatch'])) === ProLinkHelper::STATE_UNLINKED);
+$check('unknown: store not asked / unreachable', $decide($jk, null) === ProLinkHelper::STATE_UNKNOWN);
+$check('unknown: not an answer', $decide($jk, $ans(['message' => 'Not found'])) === ProLinkHelper::STATE_UNKNOWN);
+
+$a = $ans([
+    'state' => 'Active', 'message' => '<b>Hi</b> &amp; welcome', 'renewal_url' => 'javascript:alert(1)',
+    'signup_url' => 'https://www.cybersalt.com/plans', 'entitled_elements' => ['ok_el', 'bad el<', 7], 'extension_element' => '<x>',
+]);
+$check('answer: state normalised', $a['state'] === 'active');
+$check('answer: message is plain text', $a['message'] === 'Hi & welcome');
+$check('answer: only https links kept', $a['renewal_url'] === '' && $a['signup_url'] === 'https://www.cybersalt.com/plans');
+$check('answer: odd elements dropped', $a['entitled_elements'] === ['ok_el'] && $a['extension_element'] === '');
+
+$id1 = '20261125120000_example.com_0123456789abcdef:' . str_repeat('a', 64);
+$id2 = '20261125120000_example.com_fedcba:' . str_repeat('b', 64);
+$id3 = '20261125120000_example.com_abcdef:' . str_repeat('c', 64);
+$feed = 'https://www.cybersalt.com/index.php?option=com_csreleasemanager&task=api.updatexml&format=raw&element=' . $jk;
+$check('dlidsOn: from location and extra_query, once', ProLinkHelper::dlidsOn($feed . '&dlid=' . rawurlencode($id1), 'dlid=' . $id1) === [$id1]);
+$check('dlidsOn: &amp; in the location', ProLinkHelper::dlidsOn(str_replace('&', '&amp;', $feed) . '&amp;dlid=' . $id2, '') === [$id2]);
+$check('dlidsOn: extra_query (what Joomla downloads with) first', ProLinkHelper::dlidsOn($feed . '&dlid=' . $id1, 'dlid=' . $id2) === [$id2, $id1]);
+$check('answer: an encoded tag is stripped too', $ans(['state' => 'lapsed', 'message' => '&lt;script&gt;x&lt;/script&gt;Renew'])['message'] === 'xRenew');
+$check('dlidsOn: malformed IDs ignored', ProLinkHelper::dlidsOn($feed . '&dlid=abc', 'dlid=1:2') === []);
+
+$answers = [
+    $id1 => $ans(['state' => 'active', 'extension_element' => $jk]),
+    $id2 => $ans(['state' => 'active', 'extension_element' => $anchor]),
+    $id3 => $ans(['state' => 'lapsed', 'extension_element' => $jk, 'message' => 'Expired.', 'renewal_url' => 'https://www.cybersalt.com/renew']),
+];
+$check('pick: its own working ID on the feed = linked', ProLinkHelper::pick($jk, [$id1], [$id2], $answers)['state'] === ProLinkHelper::STATE_LINKED);
+$check('pick: the anchor on the feed, its own link off it = sync to its own', ProLinkHelper::pick($jk, [$id2], [$id1, $id2], $answers) === ['state' => ProLinkHelper::STATE_SYNC, 'dlid' => $id1, 'answer_state' => 'active', 'message' => '', 'renewal_url' => '', 'signup_url' => '']);
+$p = ProLinkHelper::pick($jk, [$id3], [$id2], $answers);
+$check('pick: refused for it = denied, with the store\'s message and renew link', $p['state'] === ProLinkHelper::STATE_DENIED && $p['message'] === 'Expired.' && $p['renewal_url'] === 'https://www.cybersalt.com/renew');
+$check('pick: only an ID for something else = unlinked', ProLinkHelper::pick($jk, [$id2], [], $answers)['state'] === ProLinkHelper::STATE_UNLINKED);
+$check('pick: nothing at all = unlinked', ProLinkHelper::pick($jk, [], [], $answers)['state'] === ProLinkHelper::STATE_UNLINKED);
+$check('pick: an ID the store wasn\'t asked about = unknown (no false alarm)', ProLinkHelper::pick($jk, ['20261125120000_example.com_999999:' . str_repeat('d', 64)], [], $answers)['state'] === ProLinkHelper::STATE_UNKNOWN);
+$check('pick: working beats refused', ProLinkHelper::pick($jk, [$id3, $id1], [], $answers)['state'] === ProLinkHelper::STATE_LINKED);
 
 echo "\n{$count} checks, {$failures} failed\n";
 

@@ -155,5 +155,31 @@
         "virtuemart": "https://docs.cybersalt.com/extensions/mcp-for-virtuemart",
         "yootheme": "https://docs.cybersalt.com/extensions/mcp-for-yootheme-pro"
     },
-    "addon_docs_fallback": "https://docs.cybersalt.com/extensions/mcp-for-j"
+    "addon_docs_fallback": "https://docs.cybersalt.com/extensions/mcp-for-j",
+    "jed_comment": "Where \"Rate it on the JED\" goes: the extension's own JED listing, at its reviews. Only live listings (checked in the JED's search index). The store's jed_url wins; then jed_products (element => URL) or jed_addons (add-on key from api.catalog => URL). No URL, no link.",
+    "jed_products": {
+        "pkg_csextensionmanager": "https://extensions.joomla.org/extension/cs-extensions-manager/#reviews",
+        "pkg_csmcpforj": "https://extensions.joomla.org/extension/cs-mcp-for-j/#reviews",
+        "pkg_cspageprotector": "https://extensions.joomla.org/extension/cs-page-protector/#reviews",
+        "pkg_csoverridechecker": "https://extensions.joomla.org/extension/cs-override-checker/#reviews",
+        "sgcache": "https://extensions.joomla.org/extension/cs-siteground-cache/#reviews",
+        "pkg_csreleasemanager": "https://extensions.joomla.org/extension/cs-release-manager/#reviews"
+    },
+    "jed_addons": {
+        "acymailing": "https://extensions.joomla.org/extension/mcp-for-acymailing/#reviews",
+        "akeebabackup": "https://extensions.joomla.org/extension/mcp-for-akeeba-backup/#reviews",
+        "communitybuilder": "https://extensions.joomla.org/extension/mcp-for-community-builder/#reviews",
+        "convertformsfree": "https://extensions.joomla.org/extension/mcp-for-convert-forms/#reviews",
+        "gantry5": "https://extensions.joomla.org/extension/mcp-for-gantry-5/#reviews",
+        "j2commerce": "https://extensions.joomla.org/extension/mcp-for-j2commerce/#reviews",
+        "jce": "https://extensions.joomla.org/extension/mcp-for-jce/#reviews",
+        "jcomment": "https://extensions.joomla.org/extension/mcp-for-jcomment/#reviews",
+        "jcomments": "https://extensions.joomla.org/extension/mcp-for-jcomments/#reviews",
+        "jdownloads": "https://extensions.joomla.org/extension/mcp-for-jdownloads/#reviews",
+        "overridechecker": "https://extensions.joomla.org/extension/mcp-for-override-checker/#reviews",
+        "sppagebuilder": "https://extensions.joomla.org/extension/mcp-for-sp-page-builder/#reviews",
+        "stageit": "https://extensions.joomla.org/extension/mcp-for-stageit/#reviews",
+        "virtuemart": "https://extensions.joomla.org/extension/mcp-for-virtuemart/#reviews",
+        "yootheme": "https://extensions.joomla.org/extension/cs-mcp-for-yootheme-pro/#reviews"
+    }
 }

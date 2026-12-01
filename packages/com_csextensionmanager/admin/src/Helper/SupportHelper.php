@@ -31,6 +31,8 @@ final class SupportHelper
     public const DOCS_URL      = 'https://docs.cybersalt.com/extensions/extension-manager';
     public const PLANS_URL     = 'https://www.cybersalt.com/membership-plans';
     public const LICENSES_URL  = 'https://www.cybersalt.com/extensions/my-licenses';
+    // The Extensions Manager's own JED listing (18123), at its reviews.
+    public const JED_URL       = 'https://extensions.joomla.org/extension/cs-extensions-manager/#reviews';
 
     /**
      * "Please contact Cybersalt support (support@... / https://...) for assistance."

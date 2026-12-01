@@ -79,7 +79,8 @@ final class InstallHelper
 
         // A fresh look at the feed: the latest version, its hash, and whether
         // the store will hand it to this site.
-        $dlid = AccountHelper::getDlid();
+        // Its own download ID when it has one that works (each Pro extension can have its own).
+        $dlid = ProLinkHelper::dlidFor($item);
         $feed = self::freshFeed((string) $item['element'], $dlid);
 
         // No install on cached details alone: the checksum and the download
@@ -207,6 +208,11 @@ final class InstallHelper
         $newRow = InstalledHelper::find((string) $item['type'], (string) $item['folder'], (string) $item['element']);
         $to     = $newRow !== null ? InstalledHelper::version($newRow) : $target;
         $action = self::actionFor($from, $to);
+
+        // An older version was picked: say so if it's missing a security release.
+        if ($latest !== '' && version_compare($to, $latest, '<')) {
+            CatalogHelper::rememberSecurityReleases((string) $item['key'], (array) ($feed['security_releases'] ?? []));
+        }
 
         $message = Text::sprintf('COM_CSEXTENSIONMANAGER_INSTALL_OK_' . strtoupper($action), $title, $to, $from);
 

@@ -30,7 +30,7 @@ $healthUrl = Route::_('index.php?option=com_csextensionmanager&view=health', fal
 // Stat cards: every card filters the list (Cybersalt "hotlinked stats" rule).
 $cards = [
     ['filter' => 'installed', 'count' => $this->counts['installed'], 'label' => 'COM_CSEXTENSIONMANAGER_STAT_INSTALLED', 'tone' => ''],
-    ['filter' => 'update',    'count' => $this->counts['update'],    'label' => 'COM_CSEXTENSIONMANAGER_STAT_UPDATES',   'tone' => $this->counts['update'] > 0 ? 'text-success' : ''],
+    ['filter' => 'update',    'count' => $this->counts['update'],    'label' => 'COM_CSEXTENSIONMANAGER_STAT_UPDATES',   'tone' => $this->counts['security'] > 0 ? 'csem-text-danger' : ($this->counts['update'] > 0 ? 'text-success' : '')],
     ['filter' => 'available', 'count' => $this->counts['available'], 'label' => 'COM_CSEXTENSIONMANAGER_STAT_AVAILABLE', 'tone' => ''],
     ['filter' => 'addon',     'count' => $this->counts['addons'],    'label' => 'COM_CSEXTENSIONMANAGER_STAT_ADDONS',    'tone' => ''],
 ];
@@ -45,7 +45,19 @@ $columns = [
 ?>
 <div class="csem" id="csem">
 
-    <?php echo DisplayHelper::navBar('extensions', ['extensions' => (int) $this->counts['update'], 'health' => $this->issueCount], ['health' => DisplayHelper::healthBadgeClass($this->issueTone)]); ?>
+    <?php echo DisplayHelper::navBar('extensions', ['extensions' => (int) $this->counts['update'], 'health' => $this->issueCount], DisplayHelper::navBadgeClasses($this->counts, $this->issueTone)); ?>
+
+    <?php if ($this->counts['security'] > 0) : ?>
+        <div class="alert alert-danger d-flex flex-wrap align-items-center gap-3" role="alert">
+            <span class="icon-shield-alt" aria-hidden="true"></span>
+            <div class="flex-grow-1">
+                <strong><?php echo $this->escape(Text::plural('COM_CSEXTENSIONMANAGER_SECURITY_ALERT_N', $this->counts['security'])); ?></strong>
+                <?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_SECURITY_ALERT_BODY')); ?>
+            </div>
+            <a class="btn btn-secondary" href="#filter=security" data-csem-filter-link="security"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_SECURITY_SHOW')); ?></a>
+            <?php echo $this->canInstall ? DisplayHelper::securityButton($this->counts) : ''; ?>
+        </div>
+    <?php endif; ?>
 
     <?php if ($this->selfUpdate !== null && $this->canInstall) : ?>
         <div class="alert alert-warning d-flex flex-wrap align-items-center gap-3" role="alert">
@@ -106,6 +118,7 @@ $columns = [
                 <select class="form-select" id="csem-filter-status">
                     <option value=""><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_FILTER_STATUS_ANY')); ?></option>
                     <option value="update"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_STATE_UPDATE')); ?></option>
+                    <option value="security"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_BADGE_SECURITY')); ?></option>
                     <option value="installed"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_STATE_INSTALLED')); ?></option>
                     <option value="available"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_STATE_AVAILABLE')); ?></option>
                     <option value="broken"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_STATE_BROKEN')); ?></option>

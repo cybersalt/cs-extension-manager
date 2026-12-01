@@ -6,11 +6,20 @@
  *   https://www.energizethemes.com/?tmpl=catalog-feed          (templates/et2026/catalog-feed.php)
  *   https://www.virtuemarttemplates.net/?tmpl=catalog-feed     (templates/vmt2026/catalog-feed.php)
  *
- * Runs nightly from greensudo's crontab:  php ~/csem-templates/build.php  (add --dry-run to only print).
+ * Runs nightly from csaltcom's own crontab (cybersalt.com's cPanel account on green), so it writes its own
+ * images folder with no sudo and no stored credentials:
+ *   php ~/csem-templates/build.php  (add --dry-run to only print).
+ *
+ * On demand (after a template release): create ~/csem-templates/run-now, e.g. with cPanel Fileman. A second cron
+ * line runs `build.php --if-requested` every 5 minutes; it does nothing unless that file exists, then removes it
+ * and builds. Vault helper: 02.processes/helpers/csem-templates-refresh.py.
  *
  * Safety: a site whose feed fails, isn't JSON, or suddenly lists far fewer templates keeps its last good list
  * (state/<site>.json), so one bad night never empties the Templates screen. The file on cybersalt.com is only
  * replaced when the content changed. Every run appends one line to build.log.
+ *
+ * Alerts: anything written to STDERR is mailed by cron to the account's cron address (webmaster@cybersalt.com):
+ * a failed publish, no site answering, or a site whose feed has failed ALERT_AFTER nights in a row.
  *
  * Types: each template's type is its site's own "Template types" (ET) / "Shop types" (VMT) tag, keyed by the
  * tag alias. Retag a template on its site and the Extensions Manager follows the next night.
@@ -24,6 +33,9 @@ const UA       = 'CybersaltTemplatesFeed/1.0 (+https://www.cybersalt.com)';
 
 // A site's count may drop by at most this share in one night before we distrust the feed.
 const MAX_DROP = 0.25;
+
+// Nights in a row a site's feed may fail before we mail an alert.
+const ALERT_AFTER = 3;
 
 $sites = [
     'et' => [
@@ -45,6 +57,15 @@ $sites = [
 $dir    = __DIR__;
 $dryRun = in_array('--dry-run', $argv, true);
 $notes  = [];
+$alerts = [];
+
+if (in_array('--if-requested', $argv, true)) {
+    if (!is_file($dir . '/run-now')) {
+        exit(0);
+    }
+
+    unlink($dir . '/run-now');
+}
 
 @mkdir($dir . '/state', 0700);
 
@@ -121,6 +142,17 @@ foreach ($sites as $key => $site) {
         $error = sprintf('only %d templates (was %d)', count($templates), $prevCount);
     }
 
+    $failFile = $dir . '/state/' . $key . '.fails';
+    $fails    = $error !== null ? (int) @file_get_contents($failFile) + 1 : 0;
+
+    if (!$dryRun) {
+        file_put_contents($failFile, (string) $fails);
+    }
+
+    if ($fails >= ALERT_AFTER) {
+        $alerts[] = sprintf('%s feed has failed %d nights in a row: %s (%s)', $site['name'], $fails, $error, $site['feed']);
+    }
+
     if ($error !== null) {
         if (!is_array($previous)) {
             $notes[] = $key . ': ' . $error . ', no earlier list, left out';
@@ -157,18 +189,23 @@ $log = static function (string $line) use ($dir): void {
     file_put_contents($dir . '/build.log', gmdate('Y-m-d H:i:s') . 'Z ' . $line . "\n", FILE_APPEND);
 };
 
+$alert = static function (array $lines): void {
+    if ($lines !== []) {
+        fwrite(STDERR, "Cybersalt Extensions Manager template list (cybersalt.com cron, ~/csem-templates/build.php):\n- " . implode("\n- ", $lines) . "\n");
+    }
+};
+
 if ($brands === []) {
     $log('NOTHING TO PUBLISH; ' . implode('; ', $notes));
-    fwrite(STDERR, "No site answered and there is no saved list.\n");
+    $alert(array_merge(['No site answered and there is no saved list.'], $alerts));
     exit(1);
 }
 
-// What we last published (greensudo can't read inside csaltcom's home, so keep our own copy).
-$content   = ['topics' => $topics, 'brands' => $brands];
-$published = $dir . '/state/published.json';
-$current   = is_file($published) ? json_decode((string) file_get_contents($published), true) : null;
-$same      = $current === $content;
-$json    = json_encode(['updated' => gmdate('Y-m-d'), 'source' => 'green:~greensudo/csem-templates/build.php'] + $content, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+// Compare with the live file itself, so a deleted or hand-edited copy is put right the next night.
+$content = ['topics' => $topics, 'brands' => $brands];
+$live    = is_file(DEST) ? json_decode((string) file_get_contents(DEST), true) : null;
+$same    = is_array($live) && ['topics' => $live['topics'] ?? null, 'brands' => $live['brands'] ?? null] === $content;
+$json    = json_encode(['updated' => gmdate('Y-m-d'), 'source' => 'cybersalt.com:~/csem-templates/build.php'] + $content, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
 if ($dryRun) {
     echo $json, "\n", ($same ? 'unchanged' : 'would publish'), '; ', implode('; ', $notes), "\n";
@@ -177,27 +214,20 @@ if ($dryRun) {
 
 if ($same) {
     $log('unchanged; ' . implode('; ', $notes));
+    $alert($alerts);
     exit(0);
 }
 
-// greensudo may copy /tmp/* into csaltcom's images folder and chown it (sudoers), nothing wider.
-$tmpDir = '/tmp/csem-templates-' . bin2hex(random_bytes(4));
-mkdir($tmpDir, 0755);
-file_put_contents($tmpDir . '/templates.json', $json);
-chmod($tmpDir . '/templates.json', 0644);
+// Write beside the live file, then rename, so the manager never downloads a half-written list.
+@mkdir(DEST_DIR, 0755, true);
+$tmp = DEST_DIR . '/.templates-' . bin2hex(random_bytes(4)) . '.json';
+$ok  = file_put_contents($tmp, $json) === strlen($json) && chmod($tmp, 0644) && rename($tmp, DEST);
 
-$ok = true;
-exec('sudo -n /bin/cp -rp ' . escapeshellarg($tmpDir . '/templates.json') . ' ' . escapeshellarg(DEST) . ' 2>&1', $out, $rc);
-$ok = $ok && $rc === 0;
-exec('sudo -n /bin/chown -R csaltcom:csaltcom ' . escapeshellarg(DEST_DIR) . ' 2>&1', $out, $rc2);
-$ok = $ok && $rc2 === 0;
-
-unlink($tmpDir . '/templates.json');
-rmdir($tmpDir);
-
-if ($ok) {
-    file_put_contents($published, json_encode($content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+if (!$ok) {
+    @unlink($tmp);
+    $alerts[] = 'Could not write ' . DEST . ': ' . (error_get_last()['message'] ?? 'unknown error');
 }
 
-$log(($ok ? 'PUBLISHED ' : 'PUBLISH FAILED ' . implode(' ', $out) . ' ') . strlen($json) . ' bytes; ' . implode('; ', $notes));
+$log(($ok ? 'PUBLISHED ' : 'PUBLISH FAILED ') . strlen($json) . ' bytes; ' . implode('; ', $notes));
+$alert($alerts);
 exit($ok ? 0 : 1);
