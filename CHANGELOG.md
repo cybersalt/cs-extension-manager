@@ -23,6 +23,7 @@ Ideas from Tim's live stream, 25 November 2026.
 - Updates and repairs of a Pro extension download with that extension's own ID when it has one.
 - **History: a filter for every column.** New From date / To date (whole days in your own time zone), Version (the version before or after, so "1.2" finds 1.2.0 and 1.2.10 but not 1.20.0), Message contains, and Took at least / at most (milliseconds). A date that isn't a real date is dropped instead of breaking the screen.
 - **Fits on a phone.** The long page titles ("Cybersalt — Extensions Manager — Health Check") wrap instead of pushing the page sideways, and the History table scrolls inside its own box.
+- Everything new in this release is translated into all 16 other languages the Extensions Manager ships with, including the file-check alert.
 
 ### 🔍 Security
 - New site registrations use 64 random bits in their installation id (was 24), like the other Cybersalt extensions; that part is the download ID's only secret. Existing ids are kept.
@@ -30,10 +31,14 @@ Ideas from Tim's live stream, 25 November 2026.
 - **The Download ID box in Options shows dots** until you click its eye button, like a password box.
 
 ### 🧰 Behind the scenes
-- The build checks now run on every branch pushed to GitHub, and the Joomla Brain guide the project follows is up to date.## [0.1.2] - 2026-11-19
+- The build checks now run on every branch pushed to GitHub, and the Joomla Brain guide the project follows is up to date.
+
+## [0.1.2] - 2026-11-19
 
 ### 🔧 Improvements
-- **New name: Cybersalt Extensions Manager** (was Cybersalt Extension Manager), ready for its Joomla Extensions Directory listing. Only the name you see has changed: the menu, page titles, plugins, scheduled task and emails use the new name in all 17 languages. Updating from 0.1.0 or 0.1.1 keeps your settings, history and download ID. The update also renames the update site and the release-email scheduled task, which Joomla would otherwise leave under the old name.## [0.1.1] - 2026-11-19
+- **New name: Cybersalt Extensions Manager** (was Cybersalt Extension Manager), ready for its Joomla Extensions Directory listing. Only the name you see has changed: the menu, page titles, plugins, scheduled task and emails use the new name in all 17 languages. Updating from 0.1.0 or 0.1.1 keeps your settings, history and download ID. The update also renames the update site and the release-email scheduled task, which Joomla would otherwise leave under the old name.
+
+## [0.1.1] - 2026-11-19
 
 ### 🚀 New
 - **A documentation button in every row.** Each extension on the Extensions screen (and each item under "Needs attention" on the Dashboard) now has a book button beside its main action that opens its page on docs.cybersalt.com in a new tab. It has a tooltip and a screen-reader label naming the extension, "Documentation for <name> (opens in a new tab)". The Documentation entry in the More menu stays.
@@ -41,7 +46,9 @@ Ideas from Tim's live stream, 25 November 2026.
 ### 🔧 Improvements
 - **Documentation links filled in for every Cybersalt extension that has a docs page**: Extensions Manager, Page Protector, Edge Cache Marker, Articles Module Maxxed, Remove Sample Data, Release Manager and Related Articles join the ones that already had one. An extension with no page gets no button.
 - **MCP add-ons link to their own manual** when docs.cybersalt.com has one (AcyMailing, Akeeba Backup, Community Builder, Convert Forms, Gantry 5, J2Commerce, JCE, JComment, JComments, jDownloads, Override Checker, SP Page Builder, StageIt, VirtueMart and YOOtheme Pro) instead of all pointing at the MCP for J page, which stays the fallback for the rest. A link supplied by the store takes priority over the bundled ones.
-- The cached catalog is rebuilt once after updating, so the new buttons show straight away.## [0.1.0] - 2026-11-13
+- The cached catalog is rebuilt once after updating, so the new buttons show straight away.
+
+## [0.1.0] - 2026-11-13
 
 First public release.
 
