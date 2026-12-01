@@ -83,6 +83,9 @@ $tiles = [
 
     <?php echo DisplayHelper::navBar('dashboard', ['extensions' => $updates, 'health' => $this->issueCount], DisplayHelper::navBadgeClasses($this->counts, $this->issueTone)); ?>
 
+    <?php // Shipped-file check; IntegrityCheck::renderAlert() escapes it. ?>
+    <?php echo $this->integrityAlert; ?>
+
     <div class="row g-3 mb-4">
         <?php foreach ($tiles as $tile) : ?>
             <div class="col-12 col-sm-6 col-xl-3">

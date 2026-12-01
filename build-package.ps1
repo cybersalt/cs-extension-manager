@@ -67,21 +67,29 @@ $childExtensions = @(
         Name      = "plg_installer_csextensionmanager"
         SourceDir = Join-Path $scriptDir "packages\plg_installer_csextensionmanager"
         Manifest  = "csextensionmanager.xml"
-        Contents  = @("csextensionmanager.xml", "services", "src", "language")
+        Contents  = @("csextensionmanager.xml", "integrity.json", "services", "src", "language")
     },
     @{
         Name      = "plg_quickicon_csextensionmanager"
         SourceDir = Join-Path $scriptDir "packages\plg_quickicon_csextensionmanager"
         Manifest  = "csextensionmanager.xml"
-        Contents  = @("csextensionmanager.xml", "services", "src", "language")
+        Contents  = @("csextensionmanager.xml", "integrity.json", "services", "src", "language")
     },
     @{
         Name      = "plg_task_csextensionmanager"
         SourceDir = Join-Path $scriptDir "packages\plg_task_csextensionmanager"
         Manifest  = "csextensionmanager.xml"
-        Contents  = @("csextensionmanager.xml", "services", "src", "language", "forms")
+        Contents  = @("csextensionmanager.xml", "integrity.json", "services", "src", "language", "forms")
     }
 )
+
+# Shipped-file list (Joomla-Brain INTEGRITY-CHECK.md), written into each
+# extension's source folder right before it is zipped.
+$integrityTool = @(
+    (Join-Path $scriptDir '.joomla-brain\tools\integrity\New-IntegrityList.ps1'),
+    (Join-Path (Split-Path $scriptDir -Parent) 'Joomla-Brain\tools\integrity\New-IntegrityList.ps1')
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $integrityTool) { throw 'Joomla-Brain tools/integrity not found (git submodule update --init).' }
 
 # Every manifest must carry the same version, or Joomla's update tracking
 # drifts between the package and its children.
@@ -133,6 +141,8 @@ Write-Host "Building pkg_csextensionmanager v$Version ..." -ForegroundColor Cyan
 #    a stable, non-timestamped filename.
 foreach ($ext in $childExtensions) {
     Write-Host "  Child: $($ext.Name)" -ForegroundColor DarkCyan
+
+    & $integrityTool -ExtensionDir $ext.SourceDir
 
     $childStage = Join-Path $scriptDir "build-child"
     if (Test-Path $childStage) { Remove-Item $childStage -Recurse -Force }

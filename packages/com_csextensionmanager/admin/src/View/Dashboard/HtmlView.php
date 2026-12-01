@@ -21,6 +21,7 @@ use Cybersalt\Component\Csextensionmanager\Administrator\Helper\SupportHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\TaskHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\TemplatesHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\UpdateRunner;
+use Cybersalt\Component\Csextensionmanager\Administrator\Integrity\IntegrityCheck;
 use Cybersalt\Component\Csextensionmanager\Administrator\Model\ExtensionsModel;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
@@ -79,6 +80,15 @@ final class HtmlView extends BaseHtmlView
     public $recent = [];
 
     /**
+     * "Installation incomplete" alert from the shipped-file check, already
+     * escaped; empty when every file matches.
+     *
+     * @var    string
+     * @since  0.2.0
+     */
+    public $integrityAlert = '';
+
+    /**
      * @param   string|null  $tpl  Template.
      *
      * @return  void
@@ -119,6 +129,20 @@ final class HtmlView extends BaseHtmlView
         shuffle($all);
         mt_srand();
         $this->featured = \array_slice($all, 0, 4);
+
+        // Every part of the package: a broken plugin breaks the product too.
+        // A failed update can break the check itself, so it must never stop
+        // the dashboard from loading.
+        try {
+            $this->integrityAlert = IntegrityCheck::renderAlert(IntegrityCheck::run([
+                'administrator/components/com_csextensionmanager/integrity.json',
+                'plugins/installer/csextensionmanager/integrity.json',
+                'plugins/quickicon/csextensionmanager/integrity.json',
+                'plugins/task/csextensionmanager/integrity.json',
+            ]), Text::_('COM_CSEXTENSIONMANAGER'));
+        } catch (\Throwable $e) {
+            $this->integrityAlert = '';
+        }
 
         $this->addToolbar();
         $this->getDocument()->setTitle(Text::_('COM_CSEXTENSIONMANAGER_TITLE_DASHBOARD'));

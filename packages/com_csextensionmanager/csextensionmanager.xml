@@ -49,6 +49,7 @@
         <files folder="admin">
             <filename>access.xml</filename>
             <filename>config.xml</filename>
+            <filename>integrity.json</filename>
             <folder>catalog</folder>
             <folder>forms</folder>
             <folder>language</folder>
