@@ -688,3 +688,21 @@ html[data-color-scheme="dark"] .csem .csem-icon.csem-icon-sm {
 input.csem-blur {
     cursor: text;
 }
+
+/* Atum can't fit this component's long page titles ("Cybersalt — Extensions
+   Manager — Support") on a phone: let the title wrap instead of pushing the
+   page sideways. */
+@media (max-width: 767.98px) {
+    #header .header-title,
+    #header .header-title > div,
+    #header .header-title .container-title {
+        min-width: 0;
+        flex-shrink: 1;
+    }
+
+    #header .header-title .page-title {
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}

@@ -76,6 +76,7 @@ $cards = [
                 <?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_LOGS_EMPTY')); ?>
             </div>
         <?php else : ?>
+            <div class="table-responsive">
             <table class="table" id="csemLogList">
                 <caption class="visually-hidden">
                     <?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_LOGS_CAPTION')); ?>,
@@ -146,6 +147,7 @@ $cards = [
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            </div>
 
             <?php echo $this->pagination->getListFooter(); ?>
         <?php endif; ?>

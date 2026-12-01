@@ -204,13 +204,21 @@ final class LogsModel extends ListModel
             $query->where($db->quoteName('a.created') . ' < :dateto')->bind(':dateto', $to);
         }
 
-        // Version: the one before or the one after, starting with what was typed ("1.2" finds 1.2.0, 1.2.10).
+        // Version: the one before or the one after, that version or a part of it
+        // ("1.2" finds 1.2, 1.2.0 and 1.2.10, not 1.20.0).
         $version = trim((string) $this->getState('filter.version'));
 
         if ($version !== '' && preg_match('/^[A-Za-z0-9._+-]{1,50}$/', $version)) {
-            $vLike = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $version) . '%';
-            $query->where('(' . $db->quoteName('a.from_version') . ' LIKE :v1 OR ' . $db->quoteName('a.to_version') . ' LIKE :v2)')
-                ->bind([':v1', ':v2'], $vLike);
+            $vLike = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], rtrim($version, '.')) . '.%';
+            $vSame = rtrim($version, '.');
+            $query->where('(' . implode(' OR ', [
+                $db->quoteName('a.from_version') . ' = :v1',
+                $db->quoteName('a.to_version') . ' = :v2',
+                $db->quoteName('a.from_version') . ' LIKE :v3',
+                $db->quoteName('a.to_version') . ' LIKE :v4',
+            ]) . ')')
+                ->bind([':v1', ':v2'], $vSame)
+                ->bind([':v3', ':v4'], $vLike);
         }
 
         $message = trim((string) $this->getState('filter.message'));
