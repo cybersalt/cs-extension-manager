@@ -734,6 +734,7 @@ final class DisplayHelper
             'templates'  => ['icon-paint-brush', 'COM_CSEXTENSIONMANAGER_SUBMENU_TEMPLATES', 'bg-secondary'],
             'health'     => ['icon-heart', 'COM_CSEXTENSIONMANAGER_SUBMENU_HEALTH', 'bg-danger'],
             'logs'       => ['icon-list', 'COM_CSEXTENSIONMANAGER_SUBMENU_LOGS', 'bg-secondary'],
+            'support'    => ['icon-life-ring', 'COM_CSEXTENSIONMANAGER_SUBMENU_SUPPORT', 'bg-secondary'],
         ];
 
         $html = '<nav class="csem-nav mb-3" aria-label="' . self::e(Text::_('COM_CSEXTENSIONMANAGER_NAV_LABEL')) . '"><ul class="nav nav-pills">';
@@ -769,6 +770,7 @@ final class DisplayHelper
 
         foreach (
             [
+            [Route::_('index.php?option=com_csextensionmanager&view=support', false), 'COM_CSEXTENSIONMANAGER_SUPPORT_SEND_MESSAGE'],
             [SupportHelper::DOCS_URL, 'COM_CSEXTENSIONMANAGER_SUPPORT_DOCS'],
             [SupportHelper::ISSUES_URL, 'COM_CSEXTENSIONMANAGER_SUPPORT_REPORT_BUG'],
             [SupportHelper::getUrl(), 'COM_CSEXTENSIONMANAGER_SUPPORT_GET_HELP'],

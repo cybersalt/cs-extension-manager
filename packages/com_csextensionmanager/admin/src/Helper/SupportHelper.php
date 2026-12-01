@@ -12,7 +12,12 @@ namespace Cybersalt\Component\Csextensionmanager\Administrator\Helper;
 
 \defined('_JEXEC') or die;
 
+use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Uri\Uri;
+use Joomla\CMS\Version;
+use Joomla\Database\DatabaseInterface;
+use Joomla\Database\ParameterType;
 
 /**
  * Support contact details and project links.
@@ -86,5 +91,143 @@ final class SupportHelper
         $label = trim((string) ParamsHelper::get()->get('support_label', ''));
 
         return $label !== '' ? $label : Text::_('COM_CSEXTENSIONMANAGER_SUPPORT_FALLBACK_LABEL');
+    }
+
+    /**
+     * Whether support still goes to Cybersalt (the free-support note on the
+     * Support screen describes Cybersalt's own support).
+     *
+     * @return  boolean
+     *
+     * @since   0.2.0
+     */
+    public static function isCybersalt(): bool
+    {
+        return strcasecmp(self::getEmail(), self::DEFAULT_EMAIL) === 0;
+    }
+
+    /**
+     * The site details a support message carries, listed on the Support
+     * screen so the sender sees exactly what goes. No IP addresses, emails,
+     * download IDs or other secrets.
+     *
+     * @param   array<string, array<string, mixed>>  $items  Enriched catalog items (StateHelper::enrich()).
+     *
+     * @return  array<string, string>  Detail key => value.
+     *
+     * @since   0.2.0
+     */
+    public static function getSiteDetails(array $items): array
+    {
+        $installed = array_filter($items, static fn (array $i): bool => (bool) ($i['installed'] ?? false));
+        $updates   = array_filter($installed, static fn (array $i): bool => ($i['status'] ?? '') === StateHelper::STATUS_UPDATE);
+        $list      = array_map(
+            static fn (array $i): string => (string) $i['title'] . ' ' . (string) $i['installed_version'],
+            $installed
+        );
+
+        try {
+            $issues = \count(HealthHelper::partition(HealthHelper::check($items))['visible']);
+        } catch (\Throwable $e) {
+            $issues = -1;
+        }
+
+        try {
+            $account = AccountHelper::getState();
+            $source  = (string) $account['source'];
+            $status  = (string) $account['status'];
+        } catch (\Throwable $e) {
+            $source = '';
+            $status = '';
+        }
+
+        return [
+            'site'       => rtrim(Uri::root(), '/'),
+            'version'    => StoreClient::ownVersion(),
+            'joomla'     => (new Version())->getShortVersion(),
+            'php'        => PHP_VERSION,
+            'account'    => ($source !== '' ? $source : 'not activated') . ($status !== '' ? ' (' . $status . ')' : ''),
+            'tasks'      => TaskHelper::isEnabled() ? 'on' : 'off',
+            'installed'  => (string) \count($installed) . ($list !== [] ? ': ' . implode(', ', $list) : ''),
+            'updates'    => (string) \count($updates),
+            'issues'     => $issues < 0 ? 'unknown' : (string) $issues,
+        ];
+    }
+
+    /**
+     * The newest warnings and errors from the History, as text for a support
+     * message (no details column: it can hold long installer output).
+     *
+     * @param   integer  $limit  How many rows.
+     *
+     * @return  string  Empty when there are none.
+     *
+     * @since   0.2.0
+     */
+    public static function recentProblems(int $limit = 10): string
+    {
+        try {
+            $db    = Factory::getContainer()->get(DatabaseInterface::class);
+            $query = $db->createQuery()
+                ->select($db->quoteName(['id', 'created', 'action', 'status', 'title', 'from_version', 'to_version', 'message']))
+                ->from($db->quoteName('#__csextensionmanager_log'))
+                ->whereIn($db->quoteName('status'), [LogHelper::STATUS_ERROR, LogHelper::STATUS_WARNING], ParameterType::STRING)
+                ->order($db->quoteName('id') . ' DESC');
+            $rows = $db->setQuery($query, 0, max(1, $limit))->loadObjectList() ?: [];
+        } catch (\Throwable $e) {
+            return '';
+        }
+
+        $text = '';
+
+        foreach ($rows as $row) {
+            $versions = trim((string) $row->from_version . ' -> ' . (string) $row->to_version, ' ->');
+            $text    .= \sprintf(
+                "#%d %s UTC [%s/%s] %s%s: %s\n",
+                (int) $row->id,
+                (string) $row->created,
+                (string) $row->action,
+                (string) $row->status,
+                (string) $row->title,
+                $versions !== '' ? ' (' . $versions . ')' : '',
+                (string) $row->message
+            );
+        }
+
+        return $text;
+    }
+
+    /**
+     * The site details as the plain-text block at the end of a support
+     * message (English, for whoever answers it).
+     *
+     * @param   array<string, string>  $details  From getSiteDetails(), plus sender / reply_to.
+     *
+     * @return  string
+     *
+     * @since   0.2.0
+     */
+    public static function detailsText(array $details): string
+    {
+        $labels = [
+            'site'      => 'Site',
+            'version'   => 'Extensions Manager',
+            'joomla'    => 'Joomla version',
+            'php'       => 'PHP version',
+            'account'   => 'Activation',
+            'tasks'     => 'Release emails task',
+            'installed' => 'Cybersalt extensions installed',
+            'updates'   => 'Updates waiting',
+            'issues'    => 'Health Check issues',
+            'sender'    => 'Submitted by',
+            'reply_to'  => 'Reply to',
+        ];
+        $text   = "Site details\n------------\n";
+
+        foreach ($details as $key => $value) {
+            $text .= str_pad(($labels[$key] ?? $key) . ':', 32) . $value . "\n";
+        }
+
+        return $text;
     }
 }
