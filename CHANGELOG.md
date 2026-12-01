@@ -23,6 +23,9 @@ Ideas from Tim's live stream, 25 November 2026.
 ### 🔍 Security
 - New site registrations use 64 random bits in their installation id (was 24), like the other Cybersalt extensions; that part is the download ID's only secret. Existing ids are kept.
 
+### 🧰 Behind the scenes
+- The build checks now run on every branch pushed to GitHub, and the Joomla Brain guide the project follows is up to date.
+
 ## [0.1.2] - 2026-11-19
 
 ### 🔧 Improvements
