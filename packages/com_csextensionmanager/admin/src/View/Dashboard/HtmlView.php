@@ -168,7 +168,7 @@ final class HtmlView extends BaseHtmlView
 
         $toolbar->linkButton('csem-support', 'COM_CSEXTENSIONMANAGER_SUBMENU_SUPPORT')
             ->url(Route::_('index.php?option=com_csextensionmanager&view=support', false))
-            ->icon('icon-life-ring')
+            ->icon('icon-support')
             ->buttonClass('btn btn-secondary');
 
         if ($this->canConfigure) {

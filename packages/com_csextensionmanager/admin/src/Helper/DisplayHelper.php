@@ -734,7 +734,7 @@ final class DisplayHelper
             'templates'  => ['icon-paint-brush', 'COM_CSEXTENSIONMANAGER_SUBMENU_TEMPLATES', 'bg-secondary'],
             'health'     => ['icon-heart', 'COM_CSEXTENSIONMANAGER_SUBMENU_HEALTH', 'bg-danger'],
             'logs'       => ['icon-list', 'COM_CSEXTENSIONMANAGER_SUBMENU_LOGS', 'bg-secondary'],
-            'support'    => ['icon-life-ring', 'COM_CSEXTENSIONMANAGER_SUBMENU_SUPPORT', 'bg-secondary'],
+            'support'    => ['icon-support', 'COM_CSEXTENSIONMANAGER_SUBMENU_SUPPORT', 'bg-secondary'],
         ];
 
         $html = '<nav class="csem-nav mb-3" aria-label="' . self::e(Text::_('COM_CSEXTENSIONMANAGER_NAV_LABEL')) . '"><ul class="nav nav-pills">';
@@ -776,9 +776,14 @@ final class DisplayHelper
             [SupportHelper::getUrl(), 'COM_CSEXTENSIONMANAGER_SUPPORT_GET_HELP'],
             ] as [$url, $label]
         ) {
-            if ($url !== '') {
-                $links[] = '<a href="' . self::e($url) . '" target="_blank" rel="noopener noreferrer">' . self::e(Text::_($label)) . '</a>';
+            if ($url === '') {
+                continue;
             }
+
+            // Off-site links open in a new tab; the Support screen is ours.
+            $offSite = preg_match('#^https?://#i', $url) === 1;
+            $links[] = '<a href="' . self::e($url) . '"' . ($offSite ? ' target="_blank" rel="noopener noreferrer"' : '') . '>'
+                . self::e(Text::_($label)) . '</a>';
         }
 
         $version = self::e(Text::sprintf('COM_CSEXTENSIONMANAGER_VERSION_LINE', StoreClient::ownVersion()));

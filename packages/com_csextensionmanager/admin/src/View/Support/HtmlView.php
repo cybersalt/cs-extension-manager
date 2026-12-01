@@ -94,7 +94,7 @@ final class HtmlView extends BaseHtmlView
     {
         $toolbar = $this->getDocument()->getToolbar();
 
-        ToolbarHelper::title(Text::_('COM_CSEXTENSIONMANAGER_TITLE_SUPPORT'), 'life-ring');
+        ToolbarHelper::title(Text::_('COM_CSEXTENSIONMANAGER_TITLE_SUPPORT'), 'support');
 
         if (PermissionHelper::canConfigure()) {
             $toolbar->preferences('com_csextensionmanager');

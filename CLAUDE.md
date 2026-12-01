@@ -31,7 +31,11 @@ packages/
 │   ├── UpdateRunner.php     Scheduled task body: refresh, optional auto-install by update size, email summary (fingerprinted).
 │   ├── LogHelper.php        #__csextensionmanager_log + User Actions Log mirror. setTrigger() for task runs.
 │   ├── ParamsHelper.php     Params straight from the DB, save() cleans _system. Every saved key has a hidden field in config.xml.
-│   └── DisplayHelper.php    Badges, primary action, script options, support panel.
+│   ├── DisplayHelper.php    Badges, primary action, script options, support panel. blurEmails()/blurSpan()/blurAssets():
+│   │                        the timed blur on emails (Options > Privacy; media/js/blur.js, window.CsemBlur).
+│   └── SupportHelper.php    Contact sentence + Support screen details (getSiteDetails: no emails/IPs/dlids), recentProblems().
+├── com_csextensionmanager/admin/src/Integrity/IntegrityCheck.php  Brain's copy (Install-IntegrityCheck.ps1); phpcs skips it.
+│                            build-package.ps1 writes integrity.json for the com + 3 plugins; the Dashboard checks all four.
 ├── plg_installer_*          onInstallerBeforePackageDownload / BeforeUpdateSiteDownload (5.3+): add dlid when missing.
 ├── plg_quickicon_*          Quick icon with ajaxurl → extensions.quickicon (count fetched after the dashboard renders).
 ├── plg_task_*               csextensionmanager.check routine → UpdateRunner.
@@ -76,6 +80,10 @@ Local throwaway Joomla 6.1.4 in WSL: `/home/root/csem-test/site`, http://localho
 `php tests/run.php` and `python3 tools/check-language.py` run without Joomla.
 
 Store answers for activation tests: `E:\tmp\csem-notes-2026-11-25\stub\` patches the **test site's copy** of StoreClient only (re-run deploy.sh to undo). Keep the stub out of `/tmp`: the site's web server has a private /tmp, so a stub there is silently skipped and requests reach the live store (happened 2026-11-26).
+
+## Sandbox (since 2026-12-01)
+
+`E:	mp\h2a-sandbox\site6em` (J6.1.4, copy of site6cm, DB `j6em` on MariaDB :3308, `php -S 127.0.0.1:8160`, admin `admin`, password in the vault note), with the SMTP sink on 127.0.0.1:2525 for the Support form. Test builds go through a copy-aside script, because `build-package.ps1` deletes every `pkg_csextensionmanager_v<version>_*.zip` at the repo root (including the timestamped release builds).
 
 ## Build
 
