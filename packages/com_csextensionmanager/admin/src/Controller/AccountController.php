@@ -102,8 +102,13 @@ final class AccountController extends BaseController
         PermissionHelper::requireConfigure();
 
         $changed = AccountHelper::syncUpdateSites();
+        $state   = AccountHelper::getState();
+        $parts   = array_merge([Text::plural('COM_CSEXTENSIONMANAGER_ACCOUNT_SYNCED', $changed)], AccountHelper::spread($state['dlid'], (string) $state['email']));
 
-        $this->setMessage(Text::plural('COM_CSEXTENSIONMANAGER_ACCOUNT_SYNCED', $changed));
+        // Pro items may unlock: the feeds now answer for this ID.
+        CatalogHelper::clear();
+
+        $this->setMessage(implode(' ', $parts));
         $this->back();
     }
 

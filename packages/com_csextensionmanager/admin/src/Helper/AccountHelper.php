@@ -240,18 +240,38 @@ final class AccountHelper
         self::syncUpdateSites();
         LogHelper::log(LogHelper::ACTION_ACCOUNT, LogHelper::STATUS_SUCCESS, '', '', '', '', Text::sprintf('COM_CSEXTENSIONMANAGER_LOG_ACCOUNT_ACTIVATED', $email));
 
-        $parts = [Text::sprintf('COM_CSEXTENSIONMANAGER_ACCOUNT_ACTIVATED', $email)];
+        $parts = array_merge([Text::sprintf('COM_CSEXTENSIONMANAGER_ACCOUNT_ACTIVATED', $email)], self::spread($dlid, $email));
 
-        // The same ID for every other Pro extension the account owns. That decides
-        // what this site may download, so it takes the right to install, as
-        // activating one extension does; Options alone only activates the site.
+        return ['ok' => true, 'message' => implode(' ', $parts)];
+    }
+
+    /**
+     * The same ID for every other Pro extension the account owns (see
+     * ProLinkHelper::spread()), after activating here or from "Put the ID on
+     * all update sites" with whatever ID the site has (MCP for J's, a pasted
+     * one). That decides what this site may download, so it takes the right
+     * to install, as activating one extension does; Options alone only
+     * activates the site.
+     *
+     * @param   string  $dlid   Download ID.
+     * @param   string  $email  Its email, '' when not known (a pasted ID).
+     *
+     * @return  string[]  Message sentences.
+     *
+     * @since   0.2.0
+     */
+    public static function spread(string $dlid, string $email): array
+    {
+        if ($dlid === '') {
+            return [];
+        }
+
         if (!PermissionHelper::canInstall()) {
-            $parts[] = Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_SPREAD_NEEDS_INSTALL');
-
-            return ['ok' => true, 'message' => implode(' ', $parts)];
+            return [Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_SPREAD_NEEDS_INSTALL')];
         }
 
         $spread = ProLinkHelper::spread($dlid, $email, static fn (): array => StateHelper::enrich(CatalogHelper::get()['items']));
+        $parts  = [];
 
         foreach (['linked' => 'ACCOUNT_ALSO_UNLOCKED', 'own' => 'ACCOUNT_ALSO_OWN', 'missing' => 'ACCOUNT_NOT_INCLUDED'] as $list => $string) {
             if ($spread[$list] !== []) {
@@ -261,7 +281,7 @@ final class AccountHelper
             }
         }
 
-        return ['ok' => true, 'message' => implode(' ', $parts)];
+        return $parts;
     }
 
     /**

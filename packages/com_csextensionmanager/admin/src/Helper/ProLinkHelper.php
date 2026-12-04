@@ -633,7 +633,8 @@ final class ProLinkHelper
 
             self::writeFeeds($element, $dlid);
 
-            if (isset(self::OWN_LINKS[$element])) {
+            // A pasted ID has no email to show on its own screen or register with: feeds only.
+            if (isset(self::OWN_LINKS[$element]) && hash_equals(hash('sha256', strtolower(trim($email))), $hash)) {
                 $ownDlid = self::ownLinkDlid($element);
                 $ownSays = match ($ownDlid) {
                     ''      => self::STATE_UNLINKED,
