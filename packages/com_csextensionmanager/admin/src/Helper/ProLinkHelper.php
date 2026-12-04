@@ -595,10 +595,12 @@ final class ProLinkHelper
                 continue;
             }
 
-            // A working ID of its own on its update site stays there.
-            if ($link['state'] !== self::STATE_LINKED || $link['dlid'] === '' || $link['dlid'] === $dlid) {
-                self::writeFeeds($element, $dlid);
+            // A working ID of its own on its update site stays there, and nothing changes for it.
+            if ($link['state'] === self::STATE_LINKED && $link['dlid'] !== '' && $link['dlid'] !== $dlid) {
+                continue;
             }
+
+            self::writeFeeds($element, $dlid);
 
             if (isset(self::OWN_LINKS[$element])) {
                 $ownDlid = self::ownLinkDlid($element);
