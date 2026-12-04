@@ -546,9 +546,11 @@ final class ProLinkHelper
         self::writeFeeds($element, $dlid);
 
         // Its own screen should agree, unless it has a link of its own that may
-        // still work: only replaced after a fresh answer says it doesn't.
+        // still work: only replaced after a fresh answer says it doesn't. The
+        // site's shared ID there shows the membership's state, not this
+        // extension's licence, so it's replaced too.
         $ownDlid = self::ownLinkDlid($element);
-        $ownSays = $ownDlid === '' || $ownDlid === $dlid
+        $ownSays = $ownDlid === '' || $ownDlid === $dlid || $ownDlid === AccountHelper::getDlid()
             ? self::STATE_UNLINKED
             : self::decide($element, self::answers([$ownDlid], true, true)[$ownDlid] ?? null, $own);
 
