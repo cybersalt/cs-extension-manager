@@ -70,9 +70,10 @@ final class ProLinkHelper
      * Where an extension keeps its own link, by store element:
      * [format, type, folder, element]. `kit` = the Release Manager client kit
      * (#__extensions.custom_data → csrm_account), `params` = the older
-     * ProActivation helper (plugin params pro_*). Anything not listed (MCP for
-     * J and its add-ons, Release Manager) only gets the download ID on its
-     * update site: MCP for J's own state has more to it than an ID and an email.
+     * ProActivation helper (plugin params pro_*), `account` = Release Manager's
+     * own AccountLinkHelper (component params account_*). Anything not listed
+     * (MCP for J and its add-ons) only gets the download ID on its update
+     * site: MCP for J's own state has more to it than an ID and an email.
      *
      * @var    array<string, string[]>
      * @since  0.2.0
@@ -84,6 +85,19 @@ final class ProLinkHelper
         'mod_cs_google_reviews'     => ['kit', 'module', '', 'mod_cs_google_reviews'],
         'csvideoschema'             => ['params', 'plugin', 'system', 'csvideoschema'],
         'csautogallery'             => ['params', 'plugin', 'content', 'csautogallery'],
+        'pkg_csreleasemanager'      => ['account', 'component', '', 'com_csreleasemanager'],
+    ];
+
+    /**
+     * Params keys of the two params formats: installation id, email, email hash,
+     * status, message, renewal url, signup url, package title, last verified.
+     *
+     * @var    array<string, string[]>
+     * @since  0.2.0
+     */
+    private const PARAM_KEYS = [
+        'params'  => ['pro_installation_id', 'pro_linked_email', 'pro_email_hash', 'pro_status', 'pro_message', 'pro_renewal_url', 'pro_signup_url', 'pro_package_title', 'pro_last_verified'],
+        'account' => ['account_installation_id', 'account_email', 'account_email_hash', 'account_status', 'account_message', 'account_renewal_url', 'account_signup_url', 'account_package_title', 'account_last_verified'],
     ];
 
     private const CACHE_KEY = 'links.v1';
@@ -291,6 +305,8 @@ final class ProLinkHelper
             'state'             => substr((string) preg_replace('/[^a-z_]/', '', strtolower($json['state'])), 0, 40),
             'extension_element' => preg_match('/^[A-Za-z0-9_.-]{1,100}$/', $registered) ? $registered : '',
             'entitled_elements' => \array_slice(array_values(array_unique($entitled)), 0, 500),
+            // 'all' from Release Manager 1.19.0: the list covers every catalog.
+            'scope'             => ($json['entitlement_scope'] ?? '') === 'all' ? 'all' : 'catalog',
             // Decode first, so an encoded tag is stripped too.
             'message'           => mb_substr(trim(strip_tags(html_entity_decode($message, ENT_QUOTES | ENT_HTML5, 'UTF-8'))), 0, 1000),
             'renewal_url'       => self::httpsUrl($json['renewal_url'] ?? ''),
@@ -520,6 +536,94 @@ final class ProLinkHelper
             'renewal_url' => '',
             'signup_url'  => '',
         ];
+    }
+
+    /**
+     * One Activate for everything the account owns (Tim, 2026-11-28: "one
+     * Activate should unlock everything the membership includes"). Runs after
+     * the site's own activation: every installed Pro extension the store lists
+     * for that ID gets it on its update site, and its own "Link your account"
+     * agrees.
+     *
+     * Its own screen asks the store about whatever ID it holds and shows that
+     * answer's state, so it gets the site's ID only when the answer is
+     * `active`. When the account owns the extension but the site's ID answers
+     * otherwise (bought on its own, no membership), it's activated on its own
+     * instead, so its screen asks about its own package. A link of its own
+     * that works is never replaced. MCP for J add-ons are left to MCP for J.
+     *
+     * @param   string    $dlid   The site's new download ID.
+     * @param   string    $email  The email it was activated with.
+     * @param   callable  $items  Returns the enriched items; called once the store has answered.
+     *
+     * @return  array{linked: string[], own: string[], missing: string[]}  Titles: unlocked with the
+     *          site's ID; activated on their own; installed but not included in the account.
+     *
+     * @since   0.2.0
+     */
+    public static function spread(string $dlid, string $email, callable $items): array
+    {
+        $done = ['linked' => [], 'own' => [], 'missing' => []];
+
+        if (!AccountHelper::isValidDlid($dlid)) {
+            return $done;
+        }
+
+        $answer = self::answers([$dlid], true, true)[$dlid] ?? null;
+
+        if ($answer === null) {
+            return $done;
+        }
+
+        [$installationId, $hash] = explode(':', $dlid, 2);
+
+        foreach ($items() as $item) {
+            if (empty($item['installed']) || !empty($item['in_package']) || ($item['tier'] ?? 'free') !== 'pro' || !self::activatesHere($item)) {
+                continue;
+            }
+
+            $element = strtolower((string) $item['element']);
+            $title   = (string) $item['title'];
+            $link    = \is_array($item['link'] ?? null) ? $item['link'] : ['state' => self::STATE_UNKNOWN, 'dlid' => ''];
+
+            if (self::decide($element, $answer) !== self::STATE_LINKED) {
+                // An older store only lists its own catalog, so it can't say what's missing.
+                if (($answer['scope'] ?? '') === 'all' && \in_array($link['state'], [self::STATE_UNLINKED, self::STATE_DENIED], true)) {
+                    $done['missing'][] = $title;
+                }
+
+                continue;
+            }
+
+            // A working ID of its own on its update site stays there.
+            if ($link['state'] !== self::STATE_LINKED || $link['dlid'] === '' || $link['dlid'] === $dlid) {
+                self::writeFeeds($element, $dlid);
+            }
+
+            if (isset(self::OWN_LINKS[$element])) {
+                $ownDlid = self::ownLinkDlid($element);
+                $ownSays = match ($ownDlid) {
+                    ''      => self::STATE_UNLINKED,
+                    $dlid   => self::STATE_LINKED,
+                    default => self::decide($element, self::answers([$ownDlid], true, true)[$ownDlid] ?? null),
+                };
+
+                if (\in_array($ownSays, [self::STATE_UNLINKED, self::STATE_DENIED], true)) {
+                    if ((string) $answer['state'] === 'active') {
+                        self::writeOwnLink($element, $title, $installationId, $email, $hash, $answer);
+                    } elseif (self::activate($item, $email)['linked']) {
+                        $done['own'][] = $title;
+
+                        continue;
+                    }
+                }
+            }
+
+            LogHelper::log(LogHelper::ACTION_ACCOUNT, LogHelper::STATUS_SUCCESS, $element, $title, '', '', Text::sprintf('COM_CSEXTENSIONMANAGER_LOG_ITEM_LINKED_BY_SITE', $title, $email));
+            $done['linked'][] = $title;
+        }
+
+        return $done;
     }
 
     /**
@@ -854,11 +958,12 @@ final class ProLinkHelper
         }
 
         $params = new Registry((string) $row->params);
+        $keys   = self::PARAM_KEYS[$where[0]];
 
         return [
-            'installation_id' => $string($params->get('pro_installation_id', '')),
-            'email'           => $string($params->get('pro_linked_email', '')),
-            'email_hash'      => $string($params->get('pro_email_hash', '')),
+            'installation_id' => $string($params->get($keys[0], '')),
+            'email'           => $string($params->get($keys[1], '')),
+            'email_hash'      => $string($params->get($keys[2], '')),
         ];
     }
 
@@ -912,21 +1017,24 @@ final class ProLinkHelper
                 $field = 'custom_data';
             } else {
                 $params = new Registry((string) $row->params);
+                $values = [
+                    $installationId,
+                    $email,
+                    $hash,
+                    (string) $answer['state'],
+                    (string) $answer['message'],
+                    (string) $answer['renewal_url'],
+                    (string) $answer['signup_url'],
+                    mb_substr($title, 0, 255),
+                    (string) time(),
+                ];
 
-                foreach (
-                    [
-                        'pro_installation_id' => $installationId,
-                        'pro_linked_email'    => $email,
-                        'pro_email_hash'      => $hash,
-                        'pro_status'          => (string) $answer['state'],
-                        'pro_message'         => (string) $answer['message'],
-                        'pro_renewal_url'     => (string) $answer['renewal_url'],
-                        'pro_signup_url'      => (string) $answer['signup_url'],
-                        'pro_package_title'   => mb_substr($title, 0, 255),
-                        'pro_last_verified'   => (string) time(),
-                    ] as $key => $v
-                ) {
+                foreach (array_combine(self::PARAM_KEYS[$where[0]], $values) as $key => $v) {
                     $params->set($key, $v);
+                }
+
+                if ($where[0] === 'account') {
+                    $params->set('account_last_attempt', '0');
                 }
 
                 $value = $params->toString();
@@ -945,9 +1053,9 @@ final class ProLinkHelper
             return false;
         }
 
-        // Plugins' params are cached per request group.
+        // Plugins' params are cached per request group, components' in _system.
         if ($field === 'params') {
-            ParamsHelper::cleanCacheGroup('com_plugins');
+            ParamsHelper::cleanCacheGroup($where[1] === 'component' ? '_system' : 'com_plugins');
         }
 
         return true;

@@ -206,6 +206,14 @@ $check('unlinked: answer names no package (email_mismatch)', $decide($jk, $ans([
 $check('unknown: store not asked / unreachable', $decide($jk, null) === ProLinkHelper::STATE_UNKNOWN);
 $check('unknown: not an answer', $decide($jk, $ans(['message' => 'Not found'])) === ProLinkHelper::STATE_UNKNOWN);
 
+// One Activate: the store lists every catalog's elements for the site's ID.
+$check('one activate: anchor active + Jackknife listed = linked', $decide($jk, $ans(['state' => 'active', 'extension_element' => $anchor, 'entitled_elements' => [$seo, $jk, 'csvideoschema']])) === ProLinkHelper::STATE_LINKED);
+$check('one activate: anchor lapsed but bought on its own = linked', $decide('csvideoschema', $ans(['state' => 'lapsed', 'extension_element' => $anchor, 'entitled_elements' => ['csvideoschema']])) === ProLinkHelper::STATE_LINKED);
+$check('one activate: anchor active, product not listed = not linked', $decide('csautogallery', $ans(['state' => 'active', 'extension_element' => $anchor, 'entitled_elements' => [$seo, $jk]])) === ProLinkHelper::STATE_UNLINKED);
+$check('one activate: scope all only when the store says so', $ans(['state' => 'active', 'entitlement_scope' => 'all'])['scope'] === 'all'
+    && $ans(['state' => 'active'])['scope'] === 'catalog' && $ans(['state' => 'active', 'entitlement_scope' => '<b>'])['scope'] === 'catalog');
+$check('one activate: blacklisted answer never links, even if listed', $decide($jk, $ans(['state' => 'blacklisted', 'extension_element' => $anchor, 'entitled_elements' => [$jk]])) === ProLinkHelper::STATE_UNLINKED);
+
 $a = $ans([
     'state' => 'Active', 'message' => '<b>Hi</b> &amp; welcome', 'renewal_url' => 'javascript:alert(1)',
     'signup_url' => 'https://www.cybersalt.com/plans', 'entitled_elements' => ['ok_el', 'bad el<', 7], 'extension_element' => '<x>',

@@ -240,7 +240,17 @@ final class AccountHelper
         self::syncUpdateSites();
         LogHelper::log(LogHelper::ACTION_ACCOUNT, LogHelper::STATUS_SUCCESS, '', '', '', '', Text::sprintf('COM_CSEXTENSIONMANAGER_LOG_ACCOUNT_ACTIVATED', $email));
 
-        return ['ok' => true, 'message' => Text::sprintf('COM_CSEXTENSIONMANAGER_ACCOUNT_ACTIVATED', $email)];
+        // The same ID for every other Pro extension the account owns.
+        $spread = ProLinkHelper::spread($dlid, $email, static fn (): array => StateHelper::enrich(CatalogHelper::get()['items']));
+        $parts  = [Text::sprintf('COM_CSEXTENSIONMANAGER_ACCOUNT_ACTIVATED', $email)];
+
+        foreach (['linked' => 'ACCOUNT_ALSO_UNLOCKED', 'own' => 'ACCOUNT_ALSO_OWN', 'missing' => 'ACCOUNT_NOT_INCLUDED'] as $list => $string) {
+            if ($spread[$list] !== []) {
+                $parts[] = Text::sprintf('COM_CSEXTENSIONMANAGER_' . $string, implode(', ', $spread[$list]));
+            }
+        }
+
+        return ['ok' => true, 'message' => implode(' ', $parts)];
     }
 
     /**
