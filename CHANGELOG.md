@@ -16,6 +16,7 @@ Ideas from Tim's live stream, 25 November 2026.
 - **Support screen.** A new Support entry (section bar, Joomla's side menu, a Dashboard toolbar button and the "Need a hand?" panel) opens a form that emails your message to the support address in Options → Support through the site's own mail, with the site details support needs listed on the screen so you see exactly what goes (no IP addresses, email addresses or download IDs). You can add the 10 newest warnings and errors from the History. If the site can't send mail, the full text is shown for you to copy.
 
 ### 🔧 Improvements
+- **No sideways scrolling on phones** on the Extensions and History screens: the table's hidden screen-reader labels no longer make the whole page wider than the screen.
 - **One row open at a time** on the Extensions screen: opening an extension's details closes the one that was open, and the row you clicked stays where it was.
 - **Pro add-ons link to the developer** of the extension they need ("Events Booking by Ossolution / JoomDonation"), in the row and in its details, and the Health Check's "nothing to work with" note gets a Get button for it.
 - **One Clear button clears every filter.** The browser's own × in the search box only emptied the text and left the dropdowns set, so it's gone; the Clear button next to the box resets the text, the dropdowns, the switch and a filter left in the address. The Templates screen's Clear moves next to its search box too.

@@ -200,9 +200,12 @@ html[data-color-scheme="dark"] .csem .csem-text-warning {
 }
 
 /* Extensions table. overflow-x: auto makes the y axis scroll too, and a
-   1px rounding overflow then draws a second scrollbar inside the card. */
+   1px rounding overflow then draws a second scrollbar inside the card.
+   position: relative keeps the table's visually-hidden labels (absolute) in
+   its own scroll box; without it they widen the whole page on phones. */
 .csem .table-responsive {
     overflow-y: hidden;
+    position: relative;
 }
 
 .csem .csem-table th {
