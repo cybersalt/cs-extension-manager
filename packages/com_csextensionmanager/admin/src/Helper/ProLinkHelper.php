@@ -100,6 +100,17 @@ final class ProLinkHelper
         'account' => ['account_installation_id', 'account_email', 'account_email_hash', 'account_status', 'account_message', 'account_renewal_url', 'account_signup_url', 'account_package_title', 'account_last_verified'],
     ];
 
+    /**
+     * api.verifyaccess states that are answers about the ID.
+     *
+     * @var    string[]
+     * @since  0.2.0
+     */
+    public const KNOWN_STATES = [
+        'active', 'lapsed', 'not_a_member', 'blacklisted', 'over_limit', 'inactive', 'unlinked',
+        'installation_not_found', 'package_not_found', 'email_mismatch',
+    ];
+
     private const CACHE_KEY = 'links.v1';
 
     /** Re-ask about a download ID after this long. */
@@ -278,7 +289,9 @@ final class ProLinkHelper
      */
     public static function answer(?array $json): array
     {
-        if (!\is_array($json) || !isset($json['state']) || !\is_string($json['state']) || $json['state'] === '') {
+        // Anything else (a refusal, a state from a newer store) means "couldn't
+        // ask": it must not be kept as an answer and turn a link off for a day.
+        if (!\is_array($json) || !\in_array(self::stateOf($json), self::KNOWN_STATES, true)) {
             return ['ok' => false];
         }
 
@@ -302,7 +315,7 @@ final class ProLinkHelper
 
         return [
             'ok'                => true,
-            'state'             => substr((string) preg_replace('/[^a-z_]/', '', strtolower($json['state'])), 0, 40),
+            'state'             => self::stateOf($json),
             'extension_element' => preg_match('/^[A-Za-z0-9_.-]{1,100}$/', $registered) ? $registered : '',
             'entitled_elements' => \array_slice(array_values(array_unique($entitled)), 0, 500),
             // 'all' from Release Manager 1.19.0: the list covers every catalog.
@@ -312,6 +325,20 @@ final class ProLinkHelper
             'renewal_url'       => self::httpsUrl($json['renewal_url'] ?? ''),
             'signup_url'        => self::httpsUrl($json['signup_url'] ?? ''),
         ];
+    }
+
+    /**
+     * The `state` of a store answer, lower case, '' when there's none.
+     *
+     * @param   array<string, mixed>  $json  Decoded answer.
+     *
+     * @return  string
+     *
+     * @since   0.2.0
+     */
+    public static function stateOf(array $json): string
+    {
+        return \is_string($json['state'] ?? null) ? strtolower(trim($json['state'])) : '';
     }
 
     /**
@@ -586,17 +613,21 @@ final class ProLinkHelper
             $title   = (string) $item['title'];
             $link    = \is_array($item['link'] ?? null) ? $item['link'] : ['state' => self::STATE_UNKNOWN, 'dlid' => ''];
 
+            $open = \in_array($link['state'], [self::STATE_UNLINKED, self::STATE_DENIED], true);
+
             if (self::decide($element, $answer) !== self::STATE_LINKED) {
                 // An older store only lists its own catalog, so it can't say what's missing.
-                if (($answer['scope'] ?? '') === 'all' && \in_array($link['state'], [self::STATE_UNLINKED, self::STATE_DENIED], true)) {
+                if ($open && ($answer['scope'] ?? '') === 'all' && \in_array($answer['state'], ['active', 'lapsed', 'not_a_member'], true)) {
                     $done['missing'][] = $title;
                 }
 
                 continue;
             }
 
-            // A working ID of its own on its update site stays there, and nothing changes for it.
-            if ($link['state'] === self::STATE_LINKED && $link['dlid'] !== '' && $link['dlid'] !== $dlid) {
+            // Only what has nothing that works yet, or already carries this ID (the
+            // account sync puts it there). Another working ID, or one the store
+            // couldn't be asked about, stays where it is.
+            if (!$open && !($link['dlid'] === $dlid && \in_array($link['state'], [self::STATE_LINKED, self::STATE_SYNC], true))) {
                 continue;
             }
 

@@ -240,13 +240,24 @@ final class AccountHelper
         self::syncUpdateSites();
         LogHelper::log(LogHelper::ACTION_ACCOUNT, LogHelper::STATUS_SUCCESS, '', '', '', '', Text::sprintf('COM_CSEXTENSIONMANAGER_LOG_ACCOUNT_ACTIVATED', $email));
 
-        // The same ID for every other Pro extension the account owns.
+        $parts = [Text::sprintf('COM_CSEXTENSIONMANAGER_ACCOUNT_ACTIVATED', $email)];
+
+        // The same ID for every other Pro extension the account owns. That decides
+        // what this site may download, so it takes the right to install, as
+        // activating one extension does; Options alone only activates the site.
+        if (!PermissionHelper::canInstall()) {
+            $parts[] = Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_SPREAD_NEEDS_INSTALL');
+
+            return ['ok' => true, 'message' => implode(' ', $parts)];
+        }
+
         $spread = ProLinkHelper::spread($dlid, $email, static fn (): array => StateHelper::enrich(CatalogHelper::get()['items']));
-        $parts  = [Text::sprintf('COM_CSEXTENSIONMANAGER_ACCOUNT_ACTIVATED', $email)];
 
         foreach (['linked' => 'ACCOUNT_ALSO_UNLOCKED', 'own' => 'ACCOUNT_ALSO_OWN', 'missing' => 'ACCOUNT_NOT_INCLUDED'] as $list => $string) {
             if ($spread[$list] !== []) {
-                $parts[] = Text::sprintf('COM_CSEXTENSIONMANAGER_' . $string, implode(', ', $spread[$list]));
+                // Titles come from the store's catalog, and Joomla shows messages as HTML.
+                $titles  = array_map(static fn (string $t): string => htmlspecialchars($t, ENT_QUOTES, 'UTF-8'), $spread[$list]);
+                $parts[] = Text::sprintf('COM_CSEXTENSIONMANAGER_' . $string, implode(', ', $titles));
             }
         }
 
@@ -283,11 +294,12 @@ final class AccountHelper
         $result = StoreClient::getJson(StoreClient::apiUrl('verifyaccess', ['dlid' => $dlid], 'json'));
         $json   = $result['json'];
 
-        if (!\is_array($json) || !isset($json['state'])) {
+        // A refusal (too many requests) or a state this version doesn't know isn't an answer: keep the last one.
+        if (!\is_array($json) || !\in_array(ProLinkHelper::stateOf($json), ProLinkHelper::KNOWN_STATES, true)) {
             return ['ok' => false, 'state' => '', 'message' => Text::sprintf('COM_CSEXTENSIONMANAGER_ACCOUNT_VERIFY_FAILED', (string) $result['error'])];
         }
 
-        $state = (string) $json['state'];
+        $state = ProLinkHelper::stateOf($json);
 
         ParamsHelper::save([
             'account_status'       => $state,

@@ -212,6 +212,8 @@ $check('one activate: anchor lapsed but bought on its own = linked', $decide('cs
 $check('one activate: anchor active, product not listed = not linked', $decide('csautogallery', $ans(['state' => 'active', 'extension_element' => $anchor, 'entitled_elements' => [$seo, $jk]])) === ProLinkHelper::STATE_UNLINKED);
 $check('one activate: scope all only when the store says so', $ans(['state' => 'active', 'entitlement_scope' => 'all'])['scope'] === 'all'
     && $ans(['state' => 'active'])['scope'] === 'catalog' && $ans(['state' => 'active', 'entitlement_scope' => '<b>'])['scope'] === 'catalog');
+$check('refusal is not an answer: 429 body without a state, or an unknown state', $ans(['error' => 'Too many requests', 'rate_limit' => 'ip'])['ok'] === false
+    && $ans(['state' => 'rate_limited'])['ok'] === false && $decide($jk, $ans(['state' => 'rate_limited'])) === ProLinkHelper::STATE_UNKNOWN);
 $check('one activate: blacklisted answer never links, even if listed', $decide($jk, $ans(['state' => 'blacklisted', 'extension_element' => $anchor, 'entitled_elements' => [$jk]])) === ProLinkHelper::STATE_UNLINKED);
 
 $a = $ans([
