@@ -273,7 +273,11 @@ final class AccountHelper
         $spread = ProLinkHelper::spread($dlid, $email, static fn (): array => StateHelper::enrich(CatalogHelper::get()['items']));
         $parts  = [];
 
-        foreach (['linked' => 'ACCOUNT_ALSO_UNLOCKED', 'own' => 'ACCOUNT_ALSO_OWN', 'missing' => 'ACCOUNT_NOT_INCLUDED'] as $list => $string) {
+        if ($spread['asked']) {
+            ProLinkHelper::markSpread($dlid);
+        }
+
+        foreach (['linked' => 'ACCOUNT_ALSO_UNLOCKED', 'missing' => 'ACCOUNT_NOT_INCLUDED'] as $list => $string) {
             if ($spread[$list] !== []) {
                 // Titles come from the store's catalog, and Joomla shows messages as HTML.
                 $titles  = array_map(static fn (string $t): string => htmlspecialchars($t, ENT_QUOTES, 'UTF-8'), $spread[$list]);
@@ -282,6 +286,32 @@ final class AccountHelper
         }
 
         return $parts;
+    }
+
+    /**
+     * Run spread() once for an activation this manager hasn't spread yet, such
+     * as one just made in MCP for J, the next time someone who may install
+     * opens the manager. Nobody has to find a button (Tim, 2026-12-03: "one
+     * address to activate everything").
+     *
+     * @return  void
+     *
+     * @since   0.2.0
+     */
+    public static function spreadIfNew(): void
+    {
+        $state = self::getState();
+
+        if (!PermissionHelper::canInstall() || !ProLinkHelper::spreadDue($state['dlid'])) {
+            return;
+        }
+
+        $parts = self::spread($state['dlid'], (string) $state['email']);
+
+        if ($parts !== []) {
+            CatalogHelper::clear();
+            Factory::getApplication()->enqueueMessage(implode(' ', $parts), 'message');
+        }
     }
 
     /**

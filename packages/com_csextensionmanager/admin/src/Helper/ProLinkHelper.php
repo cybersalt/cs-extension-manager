@@ -113,6 +113,9 @@ final class ProLinkHelper
 
     private const CACHE_KEY = 'links.v1';
 
+    /** #__csextensionmanager_cache row: which download ID spread() last ran for. */
+    private const SPREAD_KEY = 'links.spread';
+
     /** Re-ask about a download ID after this long. */
     private const TTL = 86400;
 
@@ -566,31 +569,28 @@ final class ProLinkHelper
     }
 
     /**
-     * One Activate for everything the account owns (Tim, 2026-11-28: "one
-     * Activate should unlock everything the membership includes"). Runs after
-     * the site's own activation: every installed Pro extension the store lists
-     * for that ID gets it on its update site, and its own "Link your account"
-     * agrees.
+     * One address activates everything it has a licence for (Tim, 2026-11-28
+     * and 2026-12-03). Runs after the site's activation (here, in MCP for J,
+     * or a pasted ID): every installed Pro extension the store lists for that
+     * ID gets it on its update site, and an extension with its own "Link your
+     * account" screen is registered on its own package with the same email,
+     * so that screen follows its own licence: an expired one shows as expired
+     * and stops updating. One the account has no licence for isn't touched.
+     * A link of its own that works is never replaced. MCP for J add-ons are
+     * left to MCP for J.
      *
-     * Its own screen asks the store about whatever ID it holds and shows that
-     * answer's state, so it gets the site's ID only when the answer is
-     * `active`. When the account owns the extension but the site's ID answers
-     * otherwise (bought on its own, no membership), it's activated on its own
-     * instead, so its screen asks about its own package. A link of its own
-     * that works is never replaced. MCP for J add-ons are left to MCP for J.
-     *
-     * @param   string    $dlid   The site's new download ID.
-     * @param   string    $email  The email it was activated with.
+     * @param   string    $dlid   The site's download ID.
+     * @param   string    $email  The email it was activated with, '' when not known.
      * @param   callable  $items  Returns the enriched items; called once the store has answered.
      *
-     * @return  array{linked: string[], own: string[], missing: string[]}  Titles: unlocked with the
-     *          site's ID; activated on their own; installed but not included in the account.
+     * @return  array{asked: bool, linked: string[], missing: string[]}  asked = the store answered;
+     *          titles unlocked, and installed but not included in the account.
      *
      * @since   0.2.0
      */
     public static function spread(string $dlid, string $email, callable $items): array
     {
-        $done = ['linked' => [], 'own' => [], 'missing' => []];
+        $done = ['asked' => false, 'linked' => [], 'missing' => []];
 
         if (!AccountHelper::isValidDlid($dlid)) {
             return $done;
@@ -602,7 +602,8 @@ final class ProLinkHelper
             return $done;
         }
 
-        [$installationId, $hash] = explode(':', $dlid, 2);
+        $done['asked'] = true;
+        $hash          = explode(':', $dlid, 2)[1];
 
         foreach ($items() as $item) {
             if (empty($item['installed']) || !empty($item['in_package']) || ($item['tier'] ?? 'free') !== 'pro' || !self::activatesHere($item)) {
@@ -636,20 +637,17 @@ final class ProLinkHelper
             // A pasted ID has no email to show on its own screen or register with: feeds only.
             if (isset(self::OWN_LINKS[$element]) && hash_equals(hash('sha256', strtolower(trim($email))), $hash)) {
                 $ownDlid = self::ownLinkDlid($element);
-                $ownSays = match ($ownDlid) {
-                    ''      => self::STATE_UNLINKED,
-                    $dlid   => self::STATE_LINKED,
-                    default => self::decide($element, self::answers([$ownDlid], true, true)[$ownDlid] ?? null),
-                };
 
+                // The site's shared ID on its own screen would show the membership's
+                // state, not this extension's licence, so that counts as not linked.
+                $ownSays = $ownDlid === '' || $ownDlid === $dlid
+                    ? self::STATE_UNLINKED
+                    : self::decide($element, self::answers([$ownDlid], true, true)[$ownDlid] ?? null);
+
+                // If this fails (the store's hourly limit, say) the site's ID on the
+                // feed still brings its updates; activate() logs why.
                 if (\in_array($ownSays, [self::STATE_UNLINKED, self::STATE_DENIED], true)) {
-                    if ((string) $answer['state'] === 'active') {
-                        self::writeOwnLink($element, $title, $installationId, $email, $hash, $answer);
-                    } elseif (self::activate($item, $email)['linked']) {
-                        $done['own'][] = $title;
-
-                        continue;
-                    }
+                    self::activate($item, $email);
                 }
             }
 
@@ -658,6 +656,34 @@ final class ProLinkHelper
         }
 
         return $done;
+    }
+
+    /**
+     * Has spread() not run for this download ID yet?
+     *
+     * @param   string  $dlid  Download ID ('' = none).
+     *
+     * @return  boolean
+     *
+     * @since   0.2.0
+     */
+    public static function spreadDue(string $dlid): bool
+    {
+        return AccountHelper::isValidDlid($dlid) && (string) (self::readRow(self::SPREAD_KEY)['for'] ?? '') !== self::fingerprint($dlid);
+    }
+
+    /**
+     * Remember that spread() ran for this download ID.
+     *
+     * @param   string  $dlid  Download ID.
+     *
+     * @return  void
+     *
+     * @since   0.2.0
+     */
+    public static function markSpread(string $dlid): void
+    {
+        self::writeRow(self::SPREAD_KEY, ['for' => self::fingerprint($dlid), 'at' => time()]);
     }
 
     /**

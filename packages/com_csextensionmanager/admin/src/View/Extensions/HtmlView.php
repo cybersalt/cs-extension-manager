@@ -12,6 +12,7 @@ namespace Cybersalt\Component\Csextensionmanager\Administrator\View\Extensions;
 
 \defined('_JEXEC') or die;
 
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\AccountHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\PermissionHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\SupportHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\TaskHelper;
@@ -73,6 +74,9 @@ final class HtmlView extends BaseHtmlView
     public function display($tpl = null): void
     {
         PermissionHelper::requireView();
+
+        // An activation not spread yet (e.g. just made in MCP for J) unlocks everything it owns.
+        AccountHelper::spreadIfNew();
 
         /** @var ExtensionsModel $model */
         $model = $this->getModel();

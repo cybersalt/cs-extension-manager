@@ -99,6 +99,9 @@ final class HtmlView extends BaseHtmlView
     {
         PermissionHelper::requireView();
 
+        // An activation not spread yet (e.g. just made in MCP for J) unlocks everything it owns.
+        AccountHelper::spreadIfNew();
+
         /** @var ExtensionsModel $model */
         $model = $this->getModel();
 
