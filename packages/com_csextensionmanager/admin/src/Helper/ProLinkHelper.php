@@ -630,11 +630,17 @@ final class ProLinkHelper
             // Only what has nothing that works yet, or already carries this ID (the
             // account sync puts it there). Another working ID, or one the store
             // couldn't be asked about, stays where it is.
-            if (!$open && !($link['dlid'] === $dlid && \in_array($link['state'], [self::STATE_LINKED, self::STATE_SYNC], true))) {
+            // Its own registration made here may already be on the feed: keep it,
+            // and still make sure its own screen holds it.
+            $madeHere = $link['dlid'] !== '' && $link['dlid'] === self::madeHereDlid($element);
+
+            if (!$open && !$madeHere && !($link['dlid'] === $dlid && \in_array($link['state'], [self::STATE_LINKED, self::STATE_SYNC], true))) {
                 continue;
             }
 
-            self::writeFeeds($element, $dlid);
+            if (!$madeHere) {
+                self::writeFeeds($element, $dlid);
+            }
 
             // A pasted ID has no email to show on its own screen or register with: feeds only.
             if (isset(self::OWN_LINKS[$element]) && hash_equals(hash('sha256', strtolower(trim($email))), $hash)) {
