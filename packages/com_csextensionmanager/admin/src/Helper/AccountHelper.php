@@ -640,13 +640,14 @@ final class AccountHelper
     /**
      * @param   string  $url  URL from the store.
      *
-     * @return  string  The URL when it's http(s), '' otherwise.
+     * @return  string  The URL when it's https on cybersalt.com, '' otherwise (the
+     *                  params it comes from can be posted by anyone with Options rights).
      *
      * @since   0.1.0
      */
     private static function safeUrl(string $url): string
     {
-        return preg_match('#^https?://#i', $url) ? $url : '';
+        return preg_match('#^https://#i', $url) && StoreClient::isTrustedHost($url) ? $url : '';
     }
 
     /**

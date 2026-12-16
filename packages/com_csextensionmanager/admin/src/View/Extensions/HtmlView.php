@@ -13,6 +13,7 @@ namespace Cybersalt\Component\Csextensionmanager\Administrator\View\Extensions;
 \defined('_JEXEC') or die;
 
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\AccountHelper;
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\DisplayHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\PermissionHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\SupportHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\TaskHelper;
@@ -93,6 +94,11 @@ final class HtmlView extends BaseHtmlView
 
         if ($this->emailsOn) {
             $this->emailRecipients = implode(', ', UpdateRunner::recipients());
+
+            // The Super Users' addresses: shortened for someone who may only view.
+            if (!PermissionHelper::canInstall()) {
+                $this->emailRecipients = DisplayHelper::maskEmails($this->emailRecipients);
+            }
         }
 
         foreach ($this->items as $item) {

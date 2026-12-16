@@ -162,13 +162,21 @@ final class LogsModel extends ListModel
                     ->bind(':searchid', $searchId, ParameterType::INTEGER);
             } else {
                 $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
-                $query->where('(' . implode(' OR ', [
-                    $db->quoteName('a.title') . ' LIKE :s1',
-                    $db->quoteName('a.element') . ' LIKE :s2',
-                    $db->quoteName('a.message') . ' LIKE :s3',
-                    $db->quoteName('a.details') . ' LIKE :s4',
-                ]) . ')')
-                    ->bind([':s1', ':s2', ':s3', ':s4'], $like);
+
+                // Messages can hold an email address that view-only users see shortened;
+                // searching them would let someone guess it letter by letter.
+                if (PermissionHelper::canInstall()) {
+                    $query->where('(' . implode(' OR ', [
+                        $db->quoteName('a.title') . ' LIKE :s1',
+                        $db->quoteName('a.element') . ' LIKE :s2',
+                        $db->quoteName('a.message') . ' LIKE :s3',
+                        $db->quoteName('a.details') . ' LIKE :s4',
+                    ]) . ')')
+                        ->bind([':s1', ':s2', ':s3', ':s4'], $like);
+                } else {
+                    $query->where('(' . $db->quoteName('a.title') . ' LIKE :s1 OR ' . $db->quoteName('a.element') . ' LIKE :s2)')
+                        ->bind([':s1', ':s2'], $like);
+                }
             }
         }
 
@@ -240,7 +248,7 @@ final class LogsModel extends ListModel
 
         $message = trim((string) $this->getState('filter.message'));
 
-        if ($message !== '') {
+        if ($message !== '' && PermissionHelper::canInstall()) {
             $mLike = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_substr($message, 0, 200)) . '%';
             $query->where($db->quoteName('a.message') . ' LIKE :msg')->bind(':msg', $mLike);
         }
