@@ -35,7 +35,7 @@ reach <code>www.cybersalt.com</code> over https. Extensions Manager is free and 
 <thead><tr><th>Extension</th><th>Job</th></tr></thead>
 <tbody>
 <tr><td><code>com_csextensionmanager</code></td>
-    <td>The Dashboard, Extensions, Templates, Health Check and History screens, and the Options.</td></tr>
+    <td>The Dashboard, Extensions, Templates, Health Check, History and Support screens, and the Options.</td></tr>
 <tr><td><em>Installer - Cybersalt Extensions Manager</em></td>
     <td>Adds your download ID to Cybersalt downloads and update checks when it's missing, so Pro
         updates also work from Joomla's own <strong>System &rarr; Update &rarr; Extensions</strong>
@@ -71,8 +71,8 @@ from <strong>System &rarr; Update &rarr; Extensions</strong>.</p>
 <h2 id="csdoc-dashboard">The dashboard</h2>
 
 <p>The Extensions Manager opens on its dashboard. The <strong>section bar</strong> along the top of every
-screen (Dashboard, Extensions, Templates, Health Check, History) takes you anywhere in one click; the
-same entries are in Joomla's side menu under <strong>Components &rarr; Cybersalt Extension
+screen (Dashboard, Extensions, Templates, Health Check, History, Support) takes you anywhere in one
+click; the same entries are in Joomla's side menu under <strong>Components &rarr; Cybersalt Extensions
 Manager</strong>.</p>
 
 <div class="csdoc-table-wrap" tabindex="0" role="region" aria-label="Table: What the dashboard shows">
@@ -91,8 +91,9 @@ Manager</strong>.</p>
 <tr><td><strong>History</strong> tile</td>
     <td>The last thing that happened.</td></tr>
 <tr><td><strong>Needs attention</strong></td>
-    <td>Updates you haven't installed and anything half installed, each with its own button, plus
-        <strong>Update all</strong>.</td></tr>
+    <td>Security updates first, in red, with <strong>Install security updates</strong>; then other
+        updates you haven't installed, Pro extensions that aren't activated and anything half
+        installed, each with its own button, plus <strong>Update all</strong>.</td></tr>
 <tr><td><strong>Recent activity</strong></td>
     <td>The last few installs, updates and changes. <em>Full history</em> opens History.</td></tr>
 <tr><td><strong>Cybersalt account</strong></td>
@@ -103,6 +104,10 @@ Manager</strong>.</p>
 </tbody>
 </table>
 </div>
+
+<p>If an update stopped halfway and left one of the Extensions Manager's own files empty or changed,
+a red <strong>Installation incomplete</strong> alert (yellow for changed files) names the files. Install
+the same package again to repair it. See <a href="#csdoc-filecheck">File check</a>.</p>
 
 <p><strong>Check for updates</strong> in the toolbar asks cybersalt.com again straight away. Otherwise
 what it learned is reused for six hours (change this under <strong>Options &rarr; Catalog</strong>).</p>
@@ -128,10 +133,18 @@ attention is listed first.</p>
   <li><strong>Filter</strong>: the numbers along the top are filters (click <strong>Updates</strong> to
       see only the extensions with an update). You can also search by name or description, filter by
       status, kind (extensions or add-ons) and licence (free or Pro), or tick <em>Only add-ons for
-      extensions on this site</em>. A line under the list says how many are showing.</li>
+      extensions on this site</em>. <strong>Clear</strong> resets every filter at once. A line under
+      the list says how many are showing.</li>
+  <li><strong>Security updates</strong> are marked in red with a <em>Security update</em> badge and how
+      severe they are (Low, Medium, High or Critical), listed first, and have their own filter.</li>
   <li><strong>Details</strong>: click anywhere on a row to open it. You get the full description, the
       release date, anything the latest release needs that this site doesn't have (a newer Joomla or
-      PHP, for example), notes such as which extension an add-on is for, and a package's parts.</li>
+      PHP, for example), notes such as which extension an add-on is for, and a package's parts. Opening
+      one row closes the one that was open.</li>
+  <li><strong>Pro add-ons</strong> name the developer of the extension they work with, with a link to
+      their website.</li>
+  <li>Each installed Cybersalt extension with a Joomla Extensions Directory listing has a <strong>Rate us
+      on the JED</strong> link that opens its listing at the reviews.</li>
 </ul>
 
 <figure class="csdoc-fig">
@@ -194,13 +207,15 @@ first.</p>
 
 <h2 id="csdoc-pro">Pro extensions</h2>
 
-<p>Free extensions install without an account. For Pro extensions, the site needs your Cybersalt
-download ID. There are three ways to give it one:</p>
+<p>Free extensions install and update without an account. A Pro extension gets updates once it's
+activated on the site with the email address of a cybersalt.com membership that includes it.</p>
+
+<h3>Activating the site</h3>
 
 <ul>
-  <li><strong>Link this site</strong> from the account card on the dashboard with the email address of
-      your cybersalt.com account. This sends the site's domain and your email address to cybersalt.com,
-      which emails you to confirm.</li>
+  <li><strong>Activate</strong> from the account card on the dashboard with the email address of your
+      cybersalt.com account. This sends the site's domain and your email address to cybersalt.com, which
+      emails you to say the site was linked.</li>
   <li>If <strong>MCP for J</strong> is already activated with a Pro membership on this site, its
       activation is used automatically, so the site isn't registered twice. (You can turn this off
       under <strong>Options &rarr; Account</strong>.)</li>
@@ -208,10 +223,42 @@ download ID. There are three ways to give it one:</p>
       Cybersalt gave you one for this site. It takes priority over the other two.</li>
 </ul>
 
-<p>The download ID is also written onto every Cybersalt update site, so Joomla's own <strong>System
+<p>The download ID is written onto every Cybersalt update site, so Joomla's own <strong>System
 &rarr; Update &rarr; Extensions</strong> screen and remote managers such as mySites.guru can download
 Pro updates too. If the update sites are rebuilt, the installer plugin adds it back to the
 download.</p>
+
+<h3>One address activates everything it has a licence for</h3>
+
+<p>Once the site is activated with a cybersalt.com email (on the account card, or in MCP for J), the
+Extensions Manager unlocks every installed Pro extension that email has a licence for. When you
+activate on the account card, it happens straight away. After an activation made in MCP for J, it
+happens by itself the next time someone who may install extensions opens the Extensions Manager. For
+an activation made with an earlier version, or a pasted download ID, the dashboard asks you to click
+<strong>Put the ID on all update sites</strong>. The message lists what was unlocked. Unlocking takes
+the right to install extensions.</p>
+
+<ul>
+  <li>Each one gets the download ID on its update site.</li>
+  <li>An extension with its own <strong>Link your account</strong> screen (Newsletter Jackknife, CS
+      Hosting Bridge, Menu Conditions, Google Reviews, Video Schema, Auto Gallery, Release Manager) is
+      registered with the same email, so its own screen shows its own licence. An expired licence shows
+      as expired, and that extension stops getting updates until it's renewed.</li>
+  <li>One the email has no licence for isn't activated. It's listed as not included, with
+      <strong>Renew</strong> and <strong>See plans</strong>.</li>
+  <li>An extension that already has a working link of its own keeps it.</li>
+  <li>MCP for J add-ons are looked after by MCP for J's own activation.</li>
+</ul>
+
+<h3>Activating one extension</h3>
+
+<p>A Pro extension that isn't activated shows an <strong>Activate</strong> button in its row, under
+<em>Needs attention</em> on the dashboard and as a Problem on the Health Check. Enter the email (one
+already used on the site is filled in); each extension can use its own. When the membership includes
+it, its updates come through straight away. When it doesn't, you see what cybersalt.com said, with
+<strong>Renew</strong> and <strong>See plans</strong>. For an MCP for J add-on the button opens MCP for
+J's own activation instead. Every activation is recorded in History and in Joomla's User Actions
+Log.</p>
 
 <h2 id="csdoc-health">Health Check</h2>
 
@@ -222,7 +269,10 @@ with one click. It looks for:</p>
   <li>an extension with no update site, or one that's switched off, points somewhere other than
       cybersalt.com, or has duplicates;</li>
   <li>update sites left behind by extensions that are no longer installed;</li>
-  <li>a Pro extension whose update site doesn't carry your download ID;</li>
+  <li>a security update that hasn't been installed (a Problem, with the update button);</li>
+  <li>a Pro extension that isn't activated (<strong>Activate</strong>), or whose licence the
+      membership doesn't include (<strong>Renew</strong> / <strong>See plans</strong>), or whose update
+      site doesn't carry the working download ID;</li>
   <li>a package that's only half installed, or parts of a package installed without the package
       (they never get updates);</li>
   <li>parts that are switched off;</li>
@@ -231,6 +281,10 @@ with one click. It looks for:</p>
   <li>updates Joomla still lists after you've installed them;</li>
   <li>a lapsed membership, or cybersalt.com not answering.</li>
 </ul>
+
+<p>Once MCP for J is installed, the Health Check also suggests MCP for J add-ons for extensions already
+on the site, as <em>Good to know</em> notes with an <strong>Install</strong> button (or <strong>Get
+it</strong> for a Pro add-on) and its documentation.</p>
 
 <p>Each finding is a <em>Problem</em>, a <em>Warning</em> or <em>Good to know</em>, with a button to
 fix it where there is one. <strong>Fix all</strong> repairs the update sites and download IDs in one
@@ -322,8 +376,9 @@ site, a real cron job makes the daily check run on time.</p>
 
 <p><strong>History</strong> lists every install, update, rollback, uninstall, part switched on or off,
 health fix, update check and email: when, who, which versions, what happened and how long it took.
-Filter by any column, search, download it as CSV, or click <strong>Dump</strong> for plain text to
-paste into a support request. Installs, updates, rollbacks and uninstalls also go to Joomla's own
+Filter by any column (from and to dates in your own time zone, version, a word in the message, how
+long it took), download it as CSV, or click <strong>Dump</strong> for plain text to paste into a support
+request. Installs, updates, rollbacks and uninstalls also go to Joomla's own
 User Actions Log.</p>
 
 <figure class="csdoc-fig">
@@ -334,6 +389,25 @@ User Actions Log.</p>
   </a>
   <figcaption>History. The counts along the top are filters too.</figcaption>
 </figure>
+
+<h2 id="csdoc-support">Support</h2>
+
+<p><strong>Support</strong> in the section bar (also in Joomla's side menu, the dashboard toolbar and the
+<em>Need a hand?</em> panel) opens a form that emails your message to the support address under
+<strong>Options &rarr; Support</strong>, through the site's own mail. The site details support needs
+are listed on the screen first, so you see exactly what goes: the site, the Extensions Manager, Joomla
+and PHP versions, how the site is activated, the Cybersalt extensions installed and their versions,
+updates waiting and the Health Check count. No IP addresses, email addresses or download IDs are sent.
+You can add the 10 newest warnings and errors from History. If the site can't send mail, the whole
+text is shown for you to copy.</p>
+
+<h2 id="csdoc-filecheck">File check</h2>
+
+<p>Each Extensions Manager build carries a list of every file it installs, with its size and checksum.
+Joomla doesn't roll back an update that stops halfway, and security software on some servers can stop
+the installer and leave a file empty. When that happens the dashboard shows a red <strong>Installation
+incomplete</strong> alert naming the files (yellow when files were changed). Install the same package
+again to repair it. When everything matches, nothing is shown.</p>
 
 <h2>Options</h2>
 
@@ -373,8 +447,15 @@ User Actions Log.</p>
     <td>Older entries are deleted. 0 keeps everything.</td></tr>
 <tr><td>History</td><td><strong>Also write to User Actions Log</strong></td><td>Yes</td>
     <td>Record installs, updates, rollbacks and uninstalls in Joomla's User Actions Log.</td></tr>
+<tr><td>Privacy</td><td><strong>Blur email addresses</strong></td><td>Yes</td>
+    <td>Blur every email address on screen (account card, Activate box, cybersalt.com's answers, History),
+        so none shows by accident in a screen share or a recording. Hold the mouse over one, or click
+        it, to see it.</td></tr>
+<tr><td>Privacy</td><td><strong>Show after (seconds) / Blur again after (seconds)</strong></td><td>3 / 8</td>
+    <td>How long to hover before an address shows, and how long until it blurs again.</td></tr>
 <tr><td>Support</td><td><strong>Support name / email / page</strong></td><td>Cybersalt support</td>
-    <td>Who people are pointed at in the help panel and error messages.</td></tr>
+    <td>Who people are pointed at in the help panel and error messages, and where the Support form
+        sends.</td></tr>
 <tr><td>Permissions</td><td>&nbsp;</td><td>&nbsp;</td>
     <td>Who may view the Extensions Manager, install and update, and apply health fixes. Out of the
         box, Managers and Administrators can view, and only Super Users can install or fix.
@@ -394,9 +475,12 @@ User Actions Log.</p>
         allow it, or raise <em>Connection timeout</em> under Options &rarr; Catalog if the connection
         is slow.</td></tr>
 <tr><td>A Pro extension says you don't have access</td>
-    <td>Link the site (or check the email you linked with is the one on your cybersalt.com account),
-        then click <strong>Check for updates</strong>. The account card shows whether the membership
-        is active or lapsed.</td></tr>
+    <td>Click its <strong>Activate</strong> button (or check the email you used is the one on your
+        cybersalt.com account), then click <strong>Check for updates</strong>. The account card and the
+        extension's own screen show whether the licence is active or lapsed.</td></tr>
+<tr><td>"Installation incomplete" on the dashboard</td>
+    <td>An update of the Extensions Manager stopped halfway. Install the same package again from
+        <strong>System &rarr; Install &rarr; Extensions</strong> to repair it.</td></tr>
 <tr><td>An update isn't offered</td>
     <td>The row's details say when the latest release needs a newer Joomla or PHP than this site has.
         Beta releases are only offered with <em>Offer beta releases</em> on.</td></tr>
@@ -419,9 +503,10 @@ User Actions Log.</p>
 <a href="https://www.cybersalt.com/services/support-request-form" target="_blank" rel="noopener">Cybersalt support form</a>.</p>
 
 <div class="csdoc-note">
-<p>You'll get the quickest answer if you include your <strong>Joomla and PHP versions</strong>, the
-<strong>Extensions Manager version</strong>, the extension involved and, for install or update
-problems, the text from <strong>History &rarr; Dump</strong>.</p>
+<p>The quickest way is the <a href="#csdoc-support">Support</a> screen, which sends the site details
+for you. Otherwise include your <strong>Joomla and PHP versions</strong>, the <strong>Extensions
+Manager version</strong>, the extension involved and, for install or update problems, the text from
+<strong>History &rarr; Dump</strong>.</p>
 </div>
 
 <hr>

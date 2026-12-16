@@ -53,6 +53,14 @@ final class HtmlView extends BaseHtmlView
     public $unsent = '';
 
     /**
+     * The History lines "attach" adds, shown before sending.
+     *
+     * @var    string
+     * @since  0.2.0
+     */
+    public $problems = '';
+
+    /**
      * @param   string|null  $tpl  Template.
      *
      * @return  void
@@ -74,7 +82,8 @@ final class HtmlView extends BaseHtmlView
 
         $this->data   = array_map('strval', (array) $app->getUserState(SupportController::STATE . '.data', []))
             + ['type' => 'bug', 'subject' => '', 'message' => '', 'email' => (string) $user->email, 'attach' => '1'];
-        $this->unsent = (string) $app->getUserState(SupportController::STATE . '.unsent', '');
+        $this->unsent   = (string) $app->getUserState(SupportController::STATE . '.unsent', '');
+        $this->problems = SupportHelper::recentProblems(10);
 
         // Shown once; the form keeps its values until a message goes.
         $app->setUserState(SupportController::STATE . '.unsent', null);

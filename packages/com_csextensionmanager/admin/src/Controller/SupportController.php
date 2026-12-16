@@ -51,6 +51,14 @@ final class SupportController extends BaseController
     public const STATE = 'com_csextensionmanager.support';
 
     /**
+     * Seconds between two messages from the same session.
+     *
+     * @var    integer
+     * @since  0.2.0
+     */
+    private const WAIT = 60;
+
+    /**
      * @return  void
      *
      * @since   0.2.0
@@ -87,6 +95,17 @@ final class SupportController extends BaseController
 
             return;
         }
+
+        // One message a minute per session, so the site's mailer can't be used to flood.
+        $last = (int) $this->app->getUserState(self::STATE . '.sent_at', 0);
+
+        if (time() - $last < self::WAIT) {
+            $this->setMessage(Text::sprintf('COM_CSEXTENSIONMANAGER_SUPPORT_ERROR_WAIT', self::WAIT - (time() - $last)), 'error');
+
+            return;
+        }
+
+        $this->app->setUserState(self::STATE . '.sent_at', time());
 
         $to = SupportHelper::getEmail();
         $to = filter_var($to, FILTER_VALIDATE_EMAIL) ? $to : SupportHelper::DEFAULT_EMAIL;

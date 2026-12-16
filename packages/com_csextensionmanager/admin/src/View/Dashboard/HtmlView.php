@@ -23,6 +23,7 @@ use Cybersalt\Component\Csextensionmanager\Administrator\Helper\TemplatesHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\UpdateRunner;
 use Cybersalt\Component\Csextensionmanager\Administrator\Integrity\IntegrityCheck;
 use Cybersalt\Component\Csextensionmanager\Administrator\Model\ExtensionsModel;
+use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Router\Route;
@@ -137,12 +138,33 @@ final class HtmlView extends BaseHtmlView
         // A failed update can break the check itself, so it must never stop
         // the dashboard from loading.
         try {
-            $this->integrityAlert = IntegrityCheck::renderAlert(IntegrityCheck::run([
+            $lists = [
                 'administrator/components/com_csextensionmanager/integrity.json',
                 'plugins/installer/csextensionmanager/integrity.json',
                 'plugins/quickicon/csextensionmanager/integrity.json',
                 'plugins/task/csextensionmanager/integrity.json',
-            ]), Text::_('COM_CSEXTENSIONMANAGER'));
+            ];
+
+            // Hashing every file on each visit is wasted work: keep the result in the
+            // admin's session for 10 minutes, and check again at once after an install
+            // (it rewrites the lists).
+            $stamp = '';
+
+            foreach ($lists as $list) {
+                $stamp .= (string) @filemtime(JPATH_ROOT . '/' . $list) . ':' . (string) @filesize(JPATH_ROOT . '/' . $list) . ';';
+            }
+
+            $app    = Factory::getApplication();
+            $cached = (array) $app->getUserState('com_csextensionmanager.integrity', []);
+
+            if (($cached['stamp'] ?? '') === $stamp && time() - (int) ($cached['at'] ?? 0) < 600 && \is_array($cached['result'] ?? null)) {
+                $result = $cached['result'];
+            } else {
+                $result = IntegrityCheck::run($lists);
+                $app->setUserState('com_csextensionmanager.integrity', ['stamp' => $stamp, 'at' => time(), 'result' => $result]);
+            }
+
+            $this->integrityAlert = IntegrityCheck::renderAlert($result, Text::_('COM_CSEXTENSIONMANAGER'));
         } catch (\Throwable $e) {
             $this->integrityAlert = '';
         }

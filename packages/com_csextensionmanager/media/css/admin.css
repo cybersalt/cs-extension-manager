@@ -709,3 +709,14 @@ input.csem-blur {
         overflow-wrap: anywhere;
     }
 }
+
+/* Support: the History lines "attach" adds, shown before sending. */
+.csem .csem-support-attached {
+    max-height: 14rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding: .5rem .75rem;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: .25rem;
+}

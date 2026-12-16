@@ -103,6 +103,14 @@ $topics = [];
 foreach ($sites as $key => $site) {
     $stateFile = $dir . '/state/' . $key . '.json';
     $previous  = is_file($stateFile) ? json_decode((string) file_get_contents($stateFile), true) : null;
+
+    // A damaged state file counts as no earlier list (it must not stop the run).
+    if (!is_array($previous) || !is_array($previous['templates'] ?? null)) {
+        $previous = null;
+    } else {
+        $previous['types'] = is_array($previous['types'] ?? null) ? $previous['types'] : [];
+    }
+
     [$feed, $error] = fetch($site['feed']);
 
     $templates = [];

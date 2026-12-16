@@ -275,6 +275,8 @@ final class AccountHelper
 
         if ($spread['asked']) {
             ProLinkHelper::markSpread($dlid);
+        } else {
+            ProLinkHelper::markSpreadFailed($dlid);
         }
 
         foreach (['linked' => 'ACCOUNT_ALSO_UNLOCKED', 'missing' => 'ACCOUNT_NOT_INCLUDED'] as $list => $string) {
@@ -294,6 +296,11 @@ final class AccountHelper
      * opens the manager. Nobody has to find a button (Tim, 2026-12-03: "one
      * address to activate everything").
      *
+     * Only MCP for J's activation runs by itself. This manager's own account
+     * fields and a pasted ID can be set by someone with Options rights alone,
+     * and activating here already spreads; for those the admin is asked to
+     * click "Put the ID on all update sites" (a form with a token).
+     *
      * @return  void
      *
      * @since   0.2.0
@@ -303,6 +310,12 @@ final class AccountHelper
         $state = self::getState();
 
         if (!PermissionHelper::canInstall() || !ProLinkHelper::spreadDue($state['dlid'])) {
+            return;
+        }
+
+        if ($state['source'] !== self::SOURCE_MCPFORJ) {
+            Factory::getApplication()->enqueueMessage(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_SPREAD_ASK'), 'notice');
+
             return;
         }
 
@@ -431,19 +444,18 @@ final class AccountHelper
             return 0;
         }
 
+        $ours = null;
+
         foreach ($rows as $row) {
             $location = (string) $row->location;
             $isFeed   = StoreClient::isStoreUrl($location, ['api.updatexml']);
 
             if (!$isFeed) {
-                // Never leave an ID on a URL that isn't ours: the site's, or one an extension was activated with.
-                $carries = ProLinkHelper::dlidsOn($location, (string) $row->extra_query) !== [];
+                // Never leave one of our IDs on a URL that isn't ours: the site's, or one an
+                // extension was activated with. Another Release Manager shop's own ID stays.
+                $ours ??= array_merge(array_filter([$dlid, $previous]), ProLinkHelper::siteDlids());
 
-                foreach (array_filter([$dlid, $previous]) as $id) {
-                    $carries = $carries || str_contains($location, $id) || str_contains((string) $row->extra_query, $id);
-                }
-
-                if (!$carries) {
+                if (!ProLinkHelper::carriesAny($location, (string) $row->extra_query, $ours)) {
                     continue;
                 }
 

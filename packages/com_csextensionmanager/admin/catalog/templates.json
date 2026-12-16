@@ -1,6 +1,6 @@
 {
-    "updated": "2026-11-13",
-    "source": "green:~greensudo/csem-templates/build.php",
+    "updated": "2026-12-15",
+    "source": "cybersalt.com:~/csem-templates/build.php",
     "topics": {
         "business": "Business",
         "creative-entertainment": "Creative and entertainment",
@@ -11,7 +11,8 @@
         "multipurpose": "Multipurpose shops",
         "fashion-beauty": "Fashion and beauty shops",
         "furniture-home": "Furniture and home shops",
-        "speciality": "Speciality shops"
+        "speciality": "Speciality shops",
+        "churches": "Churches and ministries"
     },
     "brands": [
         {
@@ -70,6 +71,11 @@
                     "key": "speciality",
                     "title": "Speciality shops",
                     "url": "https://www.energizethemes.com/joomla-speciality-shop-templates"
+                },
+                {
+                    "key": "churches",
+                    "title": "Churches and ministries",
+                    "url": "https://www.energizethemes.com/joomla-church-templates"
                 }
             ],
             "templates": [
@@ -149,6 +155,34 @@
                     "demo_url": "https://demo.energizethemes.com/essential/",
                     "image": "https://www.energizethemes.com/images/et2026/catalog/essential-joomla-template.webp",
                     "tagline": "Consultancies and engineering firms",
+                    "joomla": [
+                        "6"
+                    ],
+                    "shop": "",
+                    "tags": [
+                        "business"
+                    ]
+                },
+                {
+                    "name": "Webease",
+                    "url": "https://www.energizethemes.com/webease-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/webease/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/webease-joomla-template.webp",
+                    "tagline": "Business, services and company sites",
+                    "joomla": [
+                        "6"
+                    ],
+                    "shop": "",
+                    "tags": [
+                        "business"
+                    ]
+                },
+                {
+                    "name": "Simple Fusion",
+                    "url": "https://www.energizethemes.com/simple-fusion-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/simplefusion/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/simple-fusion-joomla-template.webp",
+                    "tagline": "Business and personal sites that want a polished, classic look",
                     "joomla": [
                         "6"
                     ],
@@ -382,6 +416,20 @@
                     ]
                 },
                 {
+                    "name": "Engage",
+                    "url": "https://www.energizethemes.com/engage-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/engage/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/engage-joomla-template.webp",
+                    "tagline": "Small corporate sites",
+                    "joomla": [
+                        "6"
+                    ],
+                    "shop": "",
+                    "tags": [
+                        "business"
+                    ]
+                },
+                {
                     "name": "Nexxy",
                     "url": "https://www.energizethemes.com/nexxy-joomla-template",
                     "demo_url": "https://demo.energizethemes.com/nexxy/",
@@ -396,11 +444,11 @@
                     ]
                 },
                 {
-                    "name": "Engage",
-                    "url": "https://www.energizethemes.com/engage-joomla-template",
-                    "demo_url": "https://demo.energizethemes.com/engage/",
-                    "image": "https://www.energizethemes.com/images/et2026/catalog/engage-joomla-template.webp",
-                    "tagline": "Small corporate sites",
+                    "name": "Venture",
+                    "url": "https://www.energizethemes.com/venture-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/venture/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/venture-joomla-template.webp",
+                    "tagline": "Business, services and company sites",
                     "joomla": [
                         "6"
                     ],
@@ -449,6 +497,20 @@
                     "shop": "",
                     "tags": [
                         "architecture-property"
+                    ]
+                },
+                {
+                    "name": "Versatile",
+                    "url": "https://www.energizethemes.com/versatile-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/versatile/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/versatile-joomla-template.webp",
+                    "tagline": "Business and professional sites",
+                    "joomla": [
+                        "6"
+                    ],
+                    "shop": "",
+                    "tags": [
+                        "business"
                     ]
                 },
                 {
@@ -611,6 +673,20 @@
                     "demo_url": "https://demo.energizethemes.com/brilliance/",
                     "image": "https://www.energizethemes.com/images/et2026/catalog/brilliance-professional-easy-to-use-joomla-template.webp",
                     "tagline": "Consultants and small service businesses",
+                    "joomla": [
+                        "6"
+                    ],
+                    "shop": "",
+                    "tags": [
+                        "business"
+                    ]
+                },
+                {
+                    "name": "Sundry",
+                    "url": "https://www.energizethemes.com/sundry-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/sundry/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/sundry-joomla-template.webp",
+                    "tagline": "Community, education, business and restaurant sites",
                     "joomla": [
                         "6"
                     ],
@@ -866,7 +942,7 @@
                     "joomla": [
                         "6"
                     ],
-                    "shop": "HikaShop",
+                    "shop": "HikaShop + J2Commerce",
                     "tags": [
                         "furniture-home"
                     ]
@@ -880,9 +956,23 @@
                     "joomla": [
                         "6"
                     ],
-                    "shop": "HikaShop",
+                    "shop": "HikaShop + J2Commerce",
                     "tags": [
                         "multipurpose"
+                    ]
+                },
+                {
+                    "name": "Advent",
+                    "url": "https://www.energizethemes.com/advent-christian-christmas-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/advent/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/advent-christian-christmas-joomla-template.webp",
+                    "tagline": "Churches, choirs, living nativities and Christian shops at Christmas",
+                    "joomla": [
+                        "6"
+                    ],
+                    "shop": "",
+                    "tags": [
+                        "churches"
                     ]
                 },
                 {
@@ -921,9 +1011,10 @@
                     "image": "https://www.energizethemes.com/images/et2026/catalog/xeon-shop-joomla-template.webp",
                     "tagline": "Electronics discount shops",
                     "joomla": [
+                        "6",
                         "5"
                     ],
-                    "shop": "VirtueMart",
+                    "shop": "VirtueMart + J2Commerce",
                     "tags": [
                         "electronics"
                     ]
@@ -949,9 +1040,10 @@
                     "image": "https://www.energizethemes.com/images/et2026/catalog/ultimate-store-joomla-template.webp",
                     "tagline": "Computer and phone shops",
                     "joomla": [
+                        "6",
                         "5"
                     ],
-                    "shop": "VirtueMart",
+                    "shop": "VirtueMart + J2Commerce",
                     "tags": [
                         "electronics"
                     ]
@@ -1019,9 +1111,10 @@
                     "image": "https://www.energizethemes.com/images/et2026/catalog/universal-joomla-template.webp",
                     "tagline": "Electronics and mixed retailers",
                     "joomla": [
+                        "6",
                         "5"
                     ],
-                    "shop": "VirtueMart",
+                    "shop": "VirtueMart + J2Commerce",
                     "tags": [
                         "electronics"
                     ]
@@ -1069,17 +1162,60 @@
                     ]
                 },
                 {
+                    "name": "Quadro Shop",
+                    "url": "https://www.energizethemes.com/quadro-shop-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/quadro/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/quadro-shop-joomla-template.webp",
+                    "tagline": "Electronics and general stores",
+                    "joomla": [
+                        "5"
+                    ],
+                    "shop": "VirtueMart",
+                    "tags": [
+                        "multipurpose"
+                    ]
+                },
+                {
                     "name": "Light Shop",
                     "url": "https://www.energizethemes.com/light-shop-joomla-template",
                     "demo_url": "https://demo.energizethemes.com/lightshop/",
                     "image": "https://www.energizethemes.com/images/et2026/catalog/light-shop-joomla-template.webp",
                     "tagline": "Electronics and accessory shops",
                     "joomla": [
+                        "6",
+                        "5"
+                    ],
+                    "shop": "VirtueMart + HikaShop + J2Commerce",
+                    "tags": [
+                        "electronics"
+                    ]
+                },
+                {
+                    "name": "Verso Shop",
+                    "url": "https://www.energizethemes.com/verso-shop-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/verso/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/verso-shop-joomla-template.webp",
+                    "tagline": "Electronics and general stores",
+                    "joomla": [
                         "5"
                     ],
                     "shop": "VirtueMart",
                     "tags": [
-                        "electronics"
+                        "multipurpose"
+                    ]
+                },
+                {
+                    "name": "Optima Shop",
+                    "url": "https://www.energizethemes.com/optima-shop-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/optimashop/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/optima-shop-joomla-template.webp",
+                    "tagline": "Electronics and general stores",
+                    "joomla": [
+                        "5"
+                    ],
+                    "shop": "VirtueMart",
+                    "tags": [
+                        "multipurpose"
                     ]
                 },
                 {
@@ -1089,9 +1225,10 @@
                     "image": "https://www.energizethemes.com/images/et2026/catalog/bike-store-joomla-template.webp",
                     "tagline": "Bicycle shops and cycling accessory sellers",
                     "joomla": [
+                        "6",
                         "5"
                     ],
-                    "shop": "VirtueMart",
+                    "shop": "VirtueMart + HikaShop + J2Commerce",
                     "tags": [
                         "speciality"
                     ]
@@ -1103,9 +1240,10 @@
                     "image": "https://www.energizethemes.com/images/et2026/catalog/magneta-shop-joomla-template.webp",
                     "tagline": "Gadget, bag and accessory shops",
                     "joomla": [
+                        "6",
                         "5"
                     ],
-                    "shop": "VirtueMart",
+                    "shop": "VirtueMart + HikaShop",
                     "tags": [
                         "electronics"
                     ]
@@ -1117,11 +1255,26 @@
                     "image": "https://www.energizethemes.com/images/et2026/catalog/restaurant-store-joomla-template.webp",
                     "tagline": "Restaurants, bistros and bars that sell online",
                     "joomla": [
+                        "6",
+                        "5"
+                    ],
+                    "shop": "VirtueMart + J2Commerce",
+                    "tags": [
+                        "speciality"
+                    ]
+                },
+                {
+                    "name": "Fashion Shop",
+                    "url": "https://www.energizethemes.com/fashion-shop-joomla-template",
+                    "demo_url": "https://demo.energizethemes.com/fashionshop/",
+                    "image": "https://www.energizethemes.com/images/et2026/catalog/fashion-shop-joomla-template.webp",
+                    "tagline": "Clothing and accessory shops",
+                    "joomla": [
                         "5"
                     ],
                     "shop": "VirtueMart",
                     "tags": [
-                        "speciality"
+                        "fashion-beauty"
                     ]
                 }
             ]
@@ -1688,11 +1841,11 @@
                     ]
                 },
                 {
-                    "name": "Sensitive",
-                    "url": "https://www.virtuemarttemplates.net/sensitive-virtuemart-template.html",
-                    "demo_url": "https://demo.virtuemarttemplates.net/sensitive/",
-                    "image": "https://www.virtuemarttemplates.net/images/vmt2026/catalog/sensitive-virtuemart-template-600.webp",
-                    "tagline": "A clean multipurpose store with help and discover tabs and six colour themes.",
+                    "name": "Impress",
+                    "url": "https://www.virtuemarttemplates.net/impress-virtuemart-template.html",
+                    "demo_url": "https://demo.virtuemarttemplates.net/impress/",
+                    "image": "https://www.virtuemarttemplates.net/images/vmt2026/catalog/impress-virtuemart-template-600.webp",
+                    "tagline": "A multi-coloured store with a fixed-position cart and sliding help tabs.",
                     "joomla": [
                         "5"
                     ],
@@ -1702,11 +1855,11 @@
                     ]
                 },
                 {
-                    "name": "Impress",
-                    "url": "https://www.virtuemarttemplates.net/impress-virtuemart-template.html",
-                    "demo_url": "https://demo.virtuemarttemplates.net/impress/",
-                    "image": "https://www.virtuemarttemplates.net/images/vmt2026/catalog/impress-virtuemart-template-600.webp",
-                    "tagline": "A multi-coloured store with a fixed-position cart and sliding help tabs.",
+                    "name": "Sensitive",
+                    "url": "https://www.virtuemarttemplates.net/sensitive-virtuemart-template.html",
+                    "demo_url": "https://demo.virtuemarttemplates.net/sensitive/",
+                    "image": "https://www.virtuemarttemplates.net/images/vmt2026/catalog/sensitive-virtuemart-template-600.webp",
+                    "tagline": "A clean multipurpose store with help and discover tabs and six colour themes.",
                     "joomla": [
                         "5"
                     ],
@@ -1968,11 +2121,11 @@
                     ]
                 },
                 {
-                    "name": "Nevo",
-                    "url": "https://www.virtuemarttemplates.net/nevo-virtuemart-template.html",
-                    "demo_url": "https://demo.virtuemarttemplates.net/nevo/",
-                    "image": "https://www.virtuemarttemplates.net/images/vmt2026/catalog/nevo-virtuemart-template-600.webp",
-                    "tagline": "A multipurpose store with a mega menu, product zoom and six colour styles.",
+                    "name": "Stilo Shop",
+                    "url": "https://www.virtuemarttemplates.net/stilo-shop-virtuemart-template.html",
+                    "demo_url": "https://demo.virtuemarttemplates.net/stilioshop/",
+                    "image": "https://www.virtuemarttemplates.net/images/vmt2026/catalog/stilo-shop-virtuemart-template-600.webp",
+                    "tagline": "A simple multipurpose store with six colour styles, a mega menu and testimonials.",
                     "joomla": [
                         "5"
                     ],
@@ -1982,11 +2135,11 @@
                     ]
                 },
                 {
-                    "name": "Stilo Shop",
-                    "url": "https://www.virtuemarttemplates.net/stilo-shop-virtuemart-template.html",
-                    "demo_url": "https://demo.virtuemarttemplates.net/stilioshop/",
-                    "image": "https://www.virtuemarttemplates.net/images/vmt2026/catalog/stilo-shop-virtuemart-template-600.webp",
-                    "tagline": "A simple multipurpose store with six colour styles, a mega menu and testimonials.",
+                    "name": "Nevo",
+                    "url": "https://www.virtuemarttemplates.net/nevo-virtuemart-template.html",
+                    "demo_url": "https://demo.virtuemarttemplates.net/nevo/",
+                    "image": "https://www.virtuemarttemplates.net/images/vmt2026/catalog/nevo-virtuemart-template-600.webp",
+                    "tagline": "A multipurpose store with a mega menu, product zoom and six colour styles.",
                     "joomla": [
                         "5"
                     ],

@@ -511,7 +511,7 @@ final class CatalogHelper
                     'element'      => (string) $t['element'],
                     'display_name' => (string) ($t['display_name'] ?? $t['element']),
                     'vendor_name'  => (string) ($t['vendor_name'] ?? ''),
-                    'vendor_url'   => self::httpUrl((string) ($t['vendor_url'] ?? '')),
+                    'vendor_url'   => self::httpsUrl((string) ($t['vendor_url'] ?? '')),
                 ];
             }
 
@@ -978,6 +978,18 @@ final class CatalogHelper
     private static function httpUrl(string $url): string
     {
         return preg_match('#^https?://#i', trim($url)) ? trim($url) : '';
+    }
+
+    /**
+     * @param   string  $url  URL.
+     *
+     * @return  string  The URL if it's https, '' otherwise (links to other developers' sites).
+     *
+     * @since   0.2.0
+     */
+    private static function httpsUrl(string $url): string
+    {
+        return preg_match('#^https://[^\s"\'<>]+$#i', trim($url)) ? trim($url) : '';
     }
 
     /**

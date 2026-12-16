@@ -94,6 +94,12 @@ $supportUrl   = SupportHelper::getUrl();
                         <div class="form-check mb-3">
                             <input class="form-check-input" type="checkbox" id="support_attach" name="support_attach" value="1"<?php echo $this->data['attach'] === '1' ? ' checked' : ''; ?>>
                             <label class="form-check-label" for="support_attach"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_SUPPORT_FIELD_ATTACH')); ?></label>
+                            <?php if ($this->problems !== '') : ?>
+                                <details class="small mt-1">
+                                    <summary><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_SUPPORT_ATTACH_PREVIEW')); ?></summary>
+                                    <pre class="csem-support-attached mt-2 mb-0"><?php echo $this->escape($this->problems); ?></pre>
+                                </details>
+                            <?php endif; ?>
                         </div>
 
                         <button type="submit" class="btn btn-primary">

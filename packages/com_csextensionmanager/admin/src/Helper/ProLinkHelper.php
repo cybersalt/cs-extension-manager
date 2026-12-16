@@ -374,6 +374,54 @@ final class ProLinkHelper
     }
 
     /**
+     * Every Cybersalt download ID this site holds besides the main one: the
+     * activations made here and the IDs on the extensions' own link screens.
+     *
+     * @return  string[]
+     *
+     * @since   0.2.0
+     */
+    public static function siteDlids(): array
+    {
+        $ids = [];
+
+        foreach (array_keys(self::links()) as $element) {
+            $ids[] = self::madeHereDlid((string) $element);
+        }
+
+        foreach (array_keys(self::OWN_LINKS) as $element) {
+            $ids[] = self::ownLinkDlid($element);
+        }
+
+        return array_values(array_unique(array_filter($ids)));
+    }
+
+    /**
+     * Does an update site carry one of these IDs? Another store's ID (a
+     * different Release Manager shop) is never one of ours, so it doesn't count.
+     *
+     * @param   string    $location    Update site URL.
+     * @param   string    $extraQuery  Its extra_query.
+     * @param   string[]  $ids         Our IDs.
+     *
+     * @return  boolean
+     *
+     * @since   0.2.0
+     */
+    public static function carriesAny(string $location, string $extraQuery, array $ids): bool
+    {
+        $on = self::dlidsOn($location, $extraQuery);
+
+        foreach (array_filter($ids) as $id) {
+            if (\in_array($id, $on, true) || str_contains($location, $id) || str_contains($extraQuery, $id)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Which download ID an update site for $element should carry: the one
      * already there if it works, else one made for this extension (here or
      * on its own screen) that works, else the site's main ID. An ID that
@@ -677,7 +725,42 @@ final class ProLinkHelper
      */
     public static function spreadDue(string $dlid): bool
     {
-        return AccountHelper::isValidDlid($dlid) && (string) (self::readRow(self::SPREAD_KEY)['for'] ?? '') !== self::fingerprint($dlid);
+        if (!AccountHelper::isValidDlid($dlid)) {
+            return false;
+        }
+
+        $row         = self::readRow(self::SPREAD_KEY);
+        $fingerprint = self::fingerprint($dlid);
+
+        if ((string) ($row['for'] ?? '') === $fingerprint) {
+            return false;
+        }
+
+        // The store didn't answer last time: try again in an hour, not on every page.
+        return (string) ($row['failed_for'] ?? '') !== $fingerprint || time() - (int) ($row['failed_at'] ?? 0) >= self::RETRY;
+    }
+
+    /**
+     * Remember that the store couldn't be asked for this download ID, so
+     * spreadIfNew() waits an hour before trying again.
+     *
+     * @param   string  $dlid  Download ID.
+     *
+     * @return  void
+     *
+     * @since   0.2.0
+     */
+    public static function markSpreadFailed(string $dlid): void
+    {
+        if (!AccountHelper::isValidDlid($dlid)) {
+            return;
+        }
+
+        $row               = self::readRow(self::SPREAD_KEY);
+        $row['failed_for'] = self::fingerprint($dlid);
+        $row['failed_at']  = time();
+
+        self::writeRow(self::SPREAD_KEY, $row);
     }
 
     /**
@@ -1230,13 +1313,27 @@ final class ProLinkHelper
             $fetched = Factory::getDate()->toSql();
             $data    = (string) json_encode($data, JSON_UNESCAPED_SLASHES);
 
+            // Update in place (never delete first): two requests at once must not lose the row.
             $db->setQuery(
                 $db->createQuery()
-                    ->delete($db->quoteName('#__csextensionmanager_cache'))
+                    ->update($db->quoteName('#__csextensionmanager_cache'))
+                    ->set($db->quoteName('fetched') . ' = :fetched')
+                    ->set($db->quoteName('data') . ' = :data')
                     ->where($db->quoteName('cache_key') . ' = :key')
                     ->bind(':key', $key)
+                    ->bind(':fetched', $fetched)
+                    ->bind(':data', $data)
             )->execute();
 
+            if ($db->getAffectedRows() > 0) {
+                return;
+            }
+        } catch (\Throwable $e) {
+            // Cache: asked again next time. Activations: a retry registers anew.
+            return;
+        }
+
+        try {
             $db->setQuery(
                 $db->createQuery()
                     ->insert($db->quoteName('#__csextensionmanager_cache'))
@@ -1247,7 +1344,7 @@ final class ProLinkHelper
                     ->bind(':data', $data)
             )->execute();
         } catch (\Throwable $e) {
-            // Cache: asked again next time. Activations: a retry registers anew.
+            // The row is already there (another request wrote it, or it held these same values).
         }
     }
 
@@ -1268,12 +1365,13 @@ final class ProLinkHelper
     /**
      * @param   mixed  $url  URL from the store.
      *
-     * @return  string  The URL when it's plain https, '' otherwise.
+     * @return  string  The URL when it's plain https on cybersalt.com, '' otherwise
+     *                  (these go into other extensions' settings and into links).
      *
      * @since   0.2.0
      */
     private static function httpsUrl($url): string
     {
-        return \is_string($url) && \strlen($url) <= 2048 && preg_match('#^https://[^\s"\'<>\\\\]+$#i', $url) ? $url : '';
+        return \is_string($url) && \strlen($url) <= 2048 && preg_match('#^https://[^\s"\'<>\\\\]+$#i', $url) && StoreClient::isTrustedHost($url) ? $url : '';
     }
 }

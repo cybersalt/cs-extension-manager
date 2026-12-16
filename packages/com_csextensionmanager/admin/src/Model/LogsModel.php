@@ -12,7 +12,9 @@ namespace Cybersalt\Component\Csextensionmanager\Administrator\Model;
 
 \defined('_JEXEC') or die;
 
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\DisplayHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\LogHelper;
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\PermissionHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\Database\ParameterType;
@@ -119,7 +121,22 @@ final class LogsModel extends ListModel
     {
         $items = parent::getItems();
 
-        return \is_array($items) ? LogHelper::readableTitles($items) : $items;
+        if (!\is_array($items)) {
+            return $items;
+        }
+
+        // Activation rows name an email: only people who may install see it (screen, CSV and text dump).
+        if (!PermissionHelper::canInstall()) {
+            foreach ($items as $item) {
+                foreach (['message', 'details'] as $field) {
+                    if (isset($item->$field)) {
+                        $item->$field = DisplayHelper::maskEmails((string) $item->$field);
+                    }
+                }
+            }
+        }
+
+        return LogHelper::readableTitles($items);
     }
 
     /**

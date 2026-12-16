@@ -75,6 +75,11 @@ final class DisplayHelper
      */
     public static function blurEmails(string $text): string
     {
+        // The blur only hides on screen; someone who can't install doesn't get the address at all.
+        if (!PermissionHelper::canInstall()) {
+            $text = self::maskEmails($text);
+        }
+
         if (!self::blurSettings()[0]) {
             return self::e($text);
         }
@@ -90,6 +95,25 @@ final class DisplayHelper
         }
 
         return $out . self::e(substr($text, $last));
+    }
+
+    /**
+     * Shorten every email address in a text to its first letter and domain
+     * ("t…@example.com"), for people who may view the manager but not install.
+     *
+     * @param   string  $text  Plain text.
+     *
+     * @return  string  Plain text.
+     *
+     * @since   0.2.0
+     */
+    public static function maskEmails(string $text): string
+    {
+        return (string) preg_replace_callback(
+            self::EMAIL_PATTERN,
+            static fn (array $m): string => mb_substr($m[0], 0, 1) . '…' . substr($m[0], (int) strrpos($m[0], '@')),
+            $text
+        );
     }
 
     /**

@@ -18,12 +18,14 @@ declare(strict_types=1);
 $src = __DIR__ . '/../packages/com_csextensionmanager/admin/src/Helper/';
 
 require $src . 'AccountHelper.php';
+require $src . 'DisplayHelper.php';
 require $src . 'FeedParser.php';
 require $src . 'ProLinkHelper.php';
 require $src . 'StateHelper.php';
 require $src . 'StoreClient.php';
 require $src . 'TemplatesHelper.php';
 
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\DisplayHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\FeedParser;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\ProLinkHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\StateHelper;
@@ -234,6 +236,17 @@ $check('dlidsOn: &amp; in the location', ProLinkHelper::dlidsOn(str_replace('&',
 $check('dlidsOn: extra_query (what Joomla downloads with) first', ProLinkHelper::dlidsOn($feed . '&dlid=' . $id1, 'dlid=' . $id2) === [$id2, $id1]);
 $check('answer: an encoded tag is stripped too', $ans(['state' => 'lapsed', 'message' => '&lt;script&gt;x&lt;/script&gt;Renew'])['message'] === 'xRenew');
 $check('dlidsOn: malformed IDs ignored', ProLinkHelper::dlidsOn($feed . '&dlid=abc', 'dlid=1:2') === []);
+
+// Another Release Manager shop's update site (php-web-design.com's DataSafe Pro) keeps its own ID.
+$otherShop = 'https://www.php-web-design.com/index.php?option=com_csreleasemanager&task=api.updatexml&format=raw&element=pkg_datasafepro&dlid=' . $id3;
+$check('carriesAny: another shop\'s own ID is not ours', !ProLinkHelper::carriesAny($otherShop, 'dlid=' . $id3, [$id1, $id2]));
+$check('carriesAny: our ID on another shop\'s URL is found', ProLinkHelper::carriesAny($otherShop . '&x=' . $id1, '', [$id1]));
+$check('carriesAny: our ID in extra_query is found', ProLinkHelper::carriesAny($otherShop, 'dlid=' . $id2, [$id1, $id2]));
+$check('carriesAny: nothing of ours, nothing found', !ProLinkHelper::carriesAny($otherShop, '', ['', $id1]));
+
+// People who may view but not install see "t…@example.com", not the address.
+$check('maskEmails: first letter and domain', DisplayHelper::maskEmails('Linked to tim.d@example.com today') === 'Linked to t…@example.com today');
+$check('maskEmails: every address, text without one unchanged', DisplayHelper::maskEmails('a@b.co, c@d.org') === 'a…@b.co, c…@d.org' && DisplayHelper::maskEmails('no address') === 'no address');
 
 $answers = [
     $id1 => $ans(['state' => 'active', 'extension_element' => $jk]),

@@ -180,6 +180,9 @@ final class SupportHelper
 
         $text = '';
 
+        // Activation messages name an email address; the support details promise none.
+        $noEmail = static fn (string $value): string => (string) preg_replace(DisplayHelper::EMAIL_PATTERN, '[email]', $value);
+
         foreach ($rows as $row) {
             $versions = trim((string) $row->from_version . ' -> ' . (string) $row->to_version, ' ->');
             $text    .= \sprintf(
@@ -188,9 +191,9 @@ final class SupportHelper
                 (string) $row->created,
                 (string) $row->action,
                 (string) $row->status,
-                (string) $row->title,
+                $noEmail((string) $row->title),
                 $versions !== '' ? ' (' . $versions . ')' : '',
-                (string) $row->message
+                $noEmail((string) $row->message)
             );
         }
 
