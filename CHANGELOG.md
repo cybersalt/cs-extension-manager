@@ -2,7 +2,7 @@
 
 All notable changes to Cybersalt Extensions Manager are documented here. Only released versions are listed, plus the version in progress. People whose ideas or reports shaped a change are credited on that entry.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-15
 
 Ideas from Tim's live stream, 25 November 2026.
 

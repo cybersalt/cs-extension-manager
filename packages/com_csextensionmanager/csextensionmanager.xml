@@ -3,12 +3,12 @@
     <name>COM_CSEXTENSIONMANAGER</name>
     <element>com_csextensionmanager</element>
     <author>Cybersalt</author>
-    <creationDate>2026-11-19</creationDate>
+    <creationDate>2026-12-15</creationDate>
     <copyright>Copyright (C) 2026 Cybersalt. All rights reserved.</copyright>
     <license>GNU General Public License version 2 or later</license>
     <authorEmail>support@cybersalt.com</authorEmail>
     <authorUrl>https://cybersalt.com</authorUrl>
-    <version>0.1.2</version>
+    <version>0.2.0</version>
     <description>COM_CSEXTENSIONMANAGER_XML_DESCRIPTION</description>
 
     <namespace path="src">Cybersalt\Component\Csextensionmanager</namespace>
