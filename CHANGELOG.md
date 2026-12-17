@@ -2,7 +2,7 @@
 
 All notable changes to Cybersalt Extensions Manager are documented here. Only released versions are listed, plus the version in progress. People whose ideas or reports shaped a change are credited on that entry.
 
-## [Unreleased]
+## [0.2.1] - 2026-12-17
 
 ### 🔍 Security
 - **The Options page no longer carries the site's activation or download ID.** The activation (its email, its download ID and what cybersalt.com last said about it) moves out of the component's settings into the Extensions Manager's own table when you update, so it's no longer in the Options page's code for anyone who may open Options to read. A download ID you paste in Options is moved there too: the box stays empty afterwards and only shows the last four characters of the saved one. Leave it empty to keep that one, paste a new one to replace it, or click **Deactivate** on the Cybersalt account card to remove it (the card now offers Deactivate for a pasted ID as well, including one that isn't a valid download ID, and asks before removing it). If the move can't be done yet, the Options page says so before you save. Translated into all 16 other languages.
