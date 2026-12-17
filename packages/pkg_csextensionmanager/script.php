@@ -108,6 +108,16 @@ return new class () implements InstallerScriptInterface {
             $this->safely(fn () => ($ns . 'TaskHelper')::create(false));
         } else {
             $this->safely(fn () => $this->renameStoredTitles($db));
+
+            // 0.2.1: the site activation and a pasted download ID move out of the
+            // component params, so the Options page no longer carries them. When the
+            // manager updates itself its old classes are already loaded in this
+            // request; then the first screen opened afterwards does the move.
+            $this->safely(function () use ($ns) {
+                if (method_exists($ns . 'AccountHelper', 'absorbParams')) {
+                    ($ns . 'AccountHelper')::absorbParams();
+                }
+            });
         }
 
         // Put whatever download ID the site already has (e.g. MCP for J's)

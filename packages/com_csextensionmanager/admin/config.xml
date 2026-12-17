@@ -3,10 +3,12 @@
     <fieldset name="account" label="COM_CSEXTENSIONMANAGER_FIELDSET_ACCOUNT" description="COM_CSEXTENSIONMANAGER_FIELDSET_ACCOUNT_DESC">
         <field name="brand_account" type="Brandheader" subtitle="COM_CSEXTENSIONMANAGER_FIELDSET_ACCOUNT_SUBTITLE" />
 
-        <!-- A password box: dots until the eye button is clicked (Brain: eye toggle on secret fields). -->
+        <!-- A password box (dots until the eye button is clicked), always shown empty:
+             a typed ID is moved out of the params (AccountHelper::absorbParams), so
+             the Options page never carries a saved one. Empty = keep the saved one. -->
         <field
             name="download_id"
-            type="password"
+            type="Downloadid"
             label="COM_CSEXTENSIONMANAGER_FIELD_DOWNLOAD_ID_LABEL"
             description="COM_CSEXTENSIONMANAGER_FIELD_DOWNLOAD_ID_DESC"
             hint="COM_CSEXTENSIONMANAGER_FIELD_DOWNLOAD_ID_HINT"
@@ -42,18 +44,8 @@
             <option value="0">JNO</option>
         </field>
 
-        <!-- Written by the activation flow, not by hand. Hidden so an
-             Options save keeps them (com_config drops unknown keys). -->
-        <field name="account_installation_id" type="hidden" filter="string" />
-        <field name="account_email" type="hidden" filter="string" />
-        <field name="account_email_hash" type="hidden" filter="string" />
-        <field name="account_status" type="hidden" filter="string" />
-        <field name="account_message" type="hidden" filter="string" />
-        <field name="account_entitled" type="hidden" filter="string" />
-        <field name="account_renewal_url" type="hidden" filter="string" />
-        <field name="account_signup_url" type="hidden" filter="string" />
-        <field name="account_verified_at" type="hidden" filter="string" />
-        <field name="account_verified_for" type="hidden" filter="string" />
+        <!-- The site activation is kept in #__csextensionmanager_cache (key account.v1)
+             since 0.2.1, not in params, so it never appears in this page's HTML. -->
         <!-- "Good to know" notes hidden on the Health Check page (JSON list of issue ids). -->
         <field name="health_dismissed" type="hidden" filter="raw" />
     </fieldset>

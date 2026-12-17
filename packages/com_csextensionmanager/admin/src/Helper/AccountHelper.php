@@ -60,6 +60,36 @@ final class AccountHelper
     private const VERIFY_EVERY = 86400;
 
     /**
+     * #__csextensionmanager_cache row that holds the site activation and a
+     * download ID pasted in Options. Until 0.2.1 these were component params,
+     * so the Options page carried them in its HTML (hidden fields) for anyone
+     * with Options rights to read.
+     *
+     * @var    string
+     * @since  0.2.1
+     */
+    private const ACCOUNT_KEY = 'account.v1';
+
+    /**
+     * What the activation stores (the account_* component params before 0.2.1).
+     *
+     * @var    string[]
+     * @since  0.2.1
+     */
+    public const ACCOUNT_FIELDS = [
+        'installation_id', 'email', 'email_hash', 'status', 'message', 'entitled',
+        'renewal_url', 'signup_url', 'verified_at', 'verified_for',
+    ];
+
+    /**
+     * The stored activation, read once per request.
+     *
+     * @var    array<string, mixed>|null
+     * @since  0.2.1
+     */
+    private static ?array $account = null;
+
+    /**
      * The download ID in use, or ''.
      *
      * @return  string
@@ -92,23 +122,23 @@ final class AccountHelper
      */
     public static function getState(): array
     {
-        $params   = ParamsHelper::get();
+        $account  = self::account();
         $resolved = self::resolve();
-        $verified = (string) $params->get('account_verified_for', '') === self::fingerprint($resolved['dlid']);
+        $verified = self::value('verified_for') === self::fingerprint($resolved['dlid']);
 
         return [
             'source'        => $resolved['source'],
             'dlid'          => $resolved['dlid'],
             'dlid_masked'   => self::mask($resolved['dlid']),
-            'email'         => $resolved['source'] === self::SOURCE_ACCOUNT ? (string) $params->get('account_email', '') : $resolved['email'],
-            'status'        => $verified ? (string) $params->get('account_status', '') : '',
-            'message'       => $verified ? (string) $params->get('account_message', '') : '',
+            'email'         => $resolved['source'] === self::SOURCE_ACCOUNT ? self::value('email') : $resolved['email'],
+            'status'        => $verified ? self::value('status') : '',
+            'message'       => $verified ? self::value('message') : '',
             'entitled'      => $verified ? self::entitledElements() : [],
-            'verified_at'   => $verified ? (string) $params->get('account_verified_at', '') : '',
-            'renewal_url'   => self::safeUrl((string) $params->get('account_renewal_url', '')),
-            'signup_url'    => self::safeUrl((string) $params->get('account_signup_url', '')),
+            'verified_at'   => $verified ? self::value('verified_at') : '',
+            'renewal_url'   => self::safeUrl(self::value('renewal_url')),
+            'signup_url'    => self::safeUrl(self::value('signup_url')),
             'mcpforj_ready' => self::mcpforjDlid()['dlid'] !== '',
-            'manual_invalid' => trim((string) $params->get('download_id', '')) !== '' && $resolved['source'] !== self::SOURCE_MANUAL,
+            'manual_invalid' => trim((string) ($account['manual'] ?? '')) !== '' && $resolved['source'] !== self::SOURCE_MANUAL,
         ];
     }
 
@@ -165,7 +195,7 @@ final class AccountHelper
      */
     public static function entitledElements(): array
     {
-        $raw  = ParamsHelper::get()->get('account_entitled', '[]');
+        $raw  = self::account()['entitled'] ?? [];
         $list = \is_array($raw) ? $raw : json_decode((string) $raw, true);
 
         return \is_array($list) ? array_values(array_filter(array_map('strval', $list))) : [];
@@ -190,8 +220,7 @@ final class AccountHelper
             return ['ok' => false, 'message' => Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_BAD_EMAIL')];
         }
 
-        $params         = ParamsHelper::get();
-        $installationId = (string) $params->get('account_installation_id', '');
+        $installationId = self::value('installation_id');
 
         if ($installationId === '') {
             $installationId = self::newInstallationId();
@@ -216,7 +245,7 @@ final class AccountHelper
 
         if ($link['code'] !== 200 || !\is_array($link['json'])) {
             // Keep the registered id so a retry reuses it instead of piling up rows.
-            ParamsHelper::save(['account_installation_id' => $installationId]);
+            self::saveAccount(['installation_id' => $installationId]);
 
             return ['ok' => false, 'message' => Text::sprintf('COM_CSEXTENSIONMANAGER_ACCOUNT_LINK_FAILED', self::serverError($link))];
         }
@@ -224,17 +253,17 @@ final class AccountHelper
         $json = $link['json'];
         $dlid = $installationId . ':' . $hash;
 
-        ParamsHelper::save([
-            'account_installation_id' => $installationId,
-            'account_email'           => $email,
-            'account_email_hash'      => $hash,
-            'account_status'          => (string) ($json['access_state'] ?? ''),
-            'account_message'         => (string) ($json['message'] ?? ''),
-            'account_entitled'        => json_encode(array_values((array) ($json['entitled_elements'] ?? []))),
-            'account_renewal_url'     => (string) ($json['renewal_url'] ?? ''),
-            'account_signup_url'      => (string) ($json['signup_url'] ?? ''),
-            'account_verified_at'     => Factory::getDate()->toSql(),
-            'account_verified_for'    => self::fingerprint($dlid),
+        self::saveAccount([
+            'installation_id' => $installationId,
+            'email'           => $email,
+            'email_hash'      => $hash,
+            'status'          => (string) ($json['access_state'] ?? ''),
+            'message'         => (string) ($json['message'] ?? ''),
+            'entitled'        => array_values(array_map('strval', (array) ($json['entitled_elements'] ?? []))),
+            'renewal_url'     => (string) ($json['renewal_url'] ?? ''),
+            'signup_url'      => (string) ($json['signup_url'] ?? ''),
+            'verified_at'     => Factory::getDate()->toSql(),
+            'verified_for'    => self::fingerprint($dlid),
         ]);
 
         self::syncUpdateSites();
@@ -344,13 +373,11 @@ final class AccountHelper
             return ['ok' => false, 'state' => '', 'message' => Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_NO_DLID')];
         }
 
-        $params = ParamsHelper::get();
-
-        if (!$force && (string) $params->get('account_verified_for', '') === self::fingerprint($dlid)) {
-            $last = strtotime((string) $params->get('account_verified_at', '') . ' UTC') ?: 0;
+        if (!$force && self::value('verified_for') === self::fingerprint($dlid)) {
+            $last = strtotime(self::value('verified_at') . ' UTC') ?: 0;
 
             if (time() - $last < self::VERIFY_EVERY) {
-                return ['ok' => true, 'state' => (string) $params->get('account_status', ''), 'message' => (string) $params->get('account_message', '')];
+                return ['ok' => true, 'state' => self::value('status'), 'message' => self::value('message')];
             }
         }
 
@@ -364,22 +391,23 @@ final class AccountHelper
 
         $state = ProLinkHelper::stateOf($json);
 
-        ParamsHelper::save([
-            'account_status'       => $state,
-            'account_message'      => (string) ($json['message'] ?? ''),
-            'account_entitled'     => json_encode(array_values((array) ($json['entitled_elements'] ?? []))),
-            'account_renewal_url'  => (string) ($json['renewal_url'] ?? ''),
-            'account_signup_url'   => (string) ($json['signup_url'] ?? ''),
-            'account_verified_at'  => Factory::getDate()->toSql(),
-            'account_verified_for' => self::fingerprint($dlid),
+        self::saveAccount([
+            'status'       => $state,
+            'message'      => (string) ($json['message'] ?? ''),
+            'entitled'     => array_values(array_map('strval', (array) ($json['entitled_elements'] ?? []))),
+            'renewal_url'  => (string) ($json['renewal_url'] ?? ''),
+            'signup_url'   => (string) ($json['signup_url'] ?? ''),
+            'verified_at'  => Factory::getDate()->toSql(),
+            'verified_for' => self::fingerprint($dlid),
         ]);
 
         return ['ok' => \in_array($state, ['active', 'lapsed', 'not_a_member'], true), 'state' => $state, 'message' => (string) ($json['message'] ?? '')];
     }
 
     /**
-     * Forget this manager's own activation (the manual field and MCP for J's
-     * activation are left alone) and take its ID off the update sites.
+     * Forget the download ID in use: a pasted one when that's what the site
+     * uses, otherwise this manager's own activation (MCP for J's activation is
+     * left alone), and take it off the update sites.
      *
      * @return  void
      *
@@ -389,18 +417,11 @@ final class AccountHelper
     {
         $old = self::getDlid();
 
-        ParamsHelper::save([
-            'account_installation_id' => null,
-            'account_email'           => null,
-            'account_email_hash'      => null,
-            'account_status'          => null,
-            'account_message'         => null,
-            'account_entitled'        => null,
-            'account_renewal_url'     => null,
-            'account_signup_url'      => null,
-            'account_verified_at'     => null,
-            'account_verified_for'    => null,
-        ]);
+        if (self::getSource() === self::SOURCE_MANUAL) {
+            self::saveAccount(['manual' => null]);
+        } else {
+            self::saveAccount(array_fill_keys(self::ACCOUNT_FIELDS, null));
+        }
 
         // Whatever wins now (manual / MCP for J / nothing) goes onto the update sites.
         self::syncUpdateSites($old);
@@ -492,6 +513,218 @@ final class AccountHelper
     }
 
     /**
+     * The activation's email, '' when this manager has none of its own.
+     *
+     * @return  string
+     *
+     * @since   0.2.1
+     */
+    public static function accountEmail(): string
+    {
+        return self::value('email');
+    }
+
+    /**
+     * The last four characters of a download ID pasted in Options (`…c1d0`), or ''.
+     *
+     * @return  string
+     *
+     * @since   0.2.1
+     */
+    public static function savedManualTail(): string
+    {
+        $manual = trim((string) (self::account()['manual'] ?? ''));
+
+        return $manual === '' ? '' : '…' . substr($manual, -4);
+    }
+
+    /**
+     * Move what older versions kept in component params (the account_* values
+     * and the pasted download ID) into the cache table and take them out of
+     * the params, so the Options page never carries them again. It also picks
+     * up a download ID just typed into Options: that box is write-only now.
+     * Runs on every read (no database work when there's nothing to move) and
+     * from the package script on update.
+     *
+     * @return  boolean  Something was moved.
+     *
+     * @since   0.2.1
+     */
+    public static function absorbParams(): bool
+    {
+        $moved = self::paramsToMove(ParamsHelper::get()->toArray());
+
+        if ($moved === null) {
+            return false;
+        }
+
+        // The row first: if that write fails the params stay, so nothing is lost.
+        self::saveAccount($moved['values']);
+        ParamsHelper::save(array_fill_keys($moved['remove'], null));
+
+        return true;
+    }
+
+    /**
+     * What absorbParams() moves. Pure, unit tested.
+     *
+     * @param   array<string, mixed>  $params  Component params.
+     *
+     * @return  array{values: array<string, mixed>, remove: string[]}|null  null when there's nothing to move.
+     *
+     * @since   0.2.1
+     */
+    public static function paramsToMove(array $params): ?array
+    {
+        $values = [];
+        $remove = [];
+
+        foreach (self::ACCOUNT_FIELDS as $field) {
+            if (!\array_key_exists('account_' . $field, $params)) {
+                continue;
+            }
+
+            $value = $params['account_' . $field];
+
+            if ($field === 'entitled') {
+                $list  = \is_array($value) ? $value : json_decode((string) $value, true);
+                $value = array_values(array_map('strval', \is_array($list) ? $list : []));
+            } else {
+                $value = \is_scalar($value) ? (string) $value : '';
+            }
+
+            $values[$field] = $value;
+            $remove[]       = 'account_' . $field;
+        }
+
+        $manual = \array_key_exists('download_id', $params) && \is_scalar($params['download_id']) ? trim((string) $params['download_id']) : '';
+
+        if ($manual !== '') {
+            $values['manual'] = $manual;
+        }
+
+        // An empty Options box means "keep the saved one". Joomla saves the
+        // empty key with every Options save; it's only removed along with
+        // something else, so an empty box alone never writes anything.
+        if (\array_key_exists('download_id', $params) && ($manual !== '' || $remove !== [] || !\is_scalar($params['download_id']))) {
+            $remove[] = 'download_id';
+        }
+
+        return $remove === [] ? null : ['values' => $values, 'remove' => $remove];
+    }
+
+    /**
+     * The stored activation (plus `manual`, a download ID pasted in Options).
+     *
+     * @return  array<string, mixed>
+     *
+     * @since   0.2.1
+     */
+    private static function account(): array
+    {
+        try {
+            self::absorbParams();
+        } catch (\Throwable $e) {
+            // Left in the params; the next request tries again.
+        }
+
+        return self::$account ??= self::readAccount();
+    }
+
+    /**
+     * One stored value as a string.
+     *
+     * @param   string  $field  An ACCOUNT_FIELDS name.
+     *
+     * @return  string
+     *
+     * @since   0.2.1
+     */
+    private static function value(string $field): string
+    {
+        $value = self::account()[$field] ?? '';
+
+        return \is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * @return  array<string, mixed>
+     *
+     * @since   0.2.1
+     */
+    private static function readAccount(): array
+    {
+        try {
+            $db  = Factory::getContainer()->get(DatabaseInterface::class);
+            $raw = $db->setQuery(
+                $db->createQuery()
+                    ->select($db->quoteName('data'))
+                    ->from($db->quoteName('#__csextensionmanager_cache'))
+                    ->where($db->quoteName('cache_key') . ' = ' . $db->quote(self::ACCOUNT_KEY))
+            )->loadResult();
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        $data = json_decode((string) $raw, true);
+
+        return \is_array($data) ? $data : [];
+    }
+
+    /**
+     * Merge values into the stored activation; a null value removes the key.
+     * Throws when the database refuses, so a caller never drops the old copy.
+     *
+     * @param   array<string, mixed>  $values  Values to set.
+     *
+     * @return  void
+     *
+     * @since   0.2.1
+     */
+    private static function saveAccount(array $values): void
+    {
+        $data = self::readAccount();
+
+        foreach ($values as $name => $value) {
+            if ($value === null) {
+                unset($data[$name]);
+            } else {
+                $data[$name] = $value;
+            }
+        }
+
+        $db      = Factory::getContainer()->get(DatabaseInterface::class);
+        $json    = (string) json_encode($data, JSON_UNESCAPED_SLASHES);
+        $fetched = Factory::getDate()->toSql();
+        $key     = self::ACCOUNT_KEY;
+
+        $exists = (int) $db->setQuery(
+            $db->createQuery()
+                ->select('COUNT(*)')
+                ->from($db->quoteName('#__csextensionmanager_cache'))
+                ->where($db->quoteName('cache_key') . ' = :key')
+                ->bind(':key', $key)
+        )->loadResult() > 0;
+
+        $query = $db->createQuery();
+
+        if ($exists) {
+            $query->update($db->quoteName('#__csextensionmanager_cache'))
+                ->set($db->quoteName('fetched') . ' = :fetched')
+                ->set($db->quoteName('data') . ' = :data')
+                ->where($db->quoteName('cache_key') . ' = :key');
+        } else {
+            $query->insert($db->quoteName('#__csextensionmanager_cache'))
+                ->columns($db->quoteName(['cache_key', 'fetched', 'data']))
+                ->values(':key, :fetched, :data');
+        }
+
+        $db->setQuery($query->bind(':key', $key)->bind(':fetched', $fetched)->bind(':data', $json))->execute();
+
+        self::$account = $data;
+    }
+
+    /**
      * `YmdHis_<host>_<6 hex>`, the id format the store expects.
      *
      * @return  string
@@ -545,8 +778,8 @@ final class AccountHelper
     {
         static $memo = [];
 
-        $params      = ParamsHelper::get();
-        $fingerprint = md5($params->toString());
+        $account     = self::account();
+        $fingerprint = md5(ParamsHelper::get()->toString() . json_encode($account));
 
         return $memo[$fingerprint] ??= self::resolveUncached();
     }
@@ -559,17 +792,17 @@ final class AccountHelper
     private static function resolveUncached(): array
     {
         $params = ParamsHelper::get();
-        $manual = trim((string) $params->get('download_id', ''));
+        $manual = trim((string) (self::account()['manual'] ?? ''));
 
         if ($manual !== '' && self::isValidDlid($manual)) {
             return ['dlid' => $manual, 'source' => self::SOURCE_MANUAL, 'email' => ''];
         }
 
-        $installationId = (string) $params->get('account_installation_id', '');
-        $hash           = (string) $params->get('account_email_hash', '');
+        $installationId = self::value('installation_id');
+        $hash           = self::value('email_hash');
 
         if ($installationId !== '' && $hash !== '') {
-            return ['dlid' => $installationId . ':' . $hash, 'source' => self::SOURCE_ACCOUNT, 'email' => (string) $params->get('account_email', '')];
+            return ['dlid' => $installationId . ':' . $hash, 'source' => self::SOURCE_ACCOUNT, 'email' => self::value('email')];
         }
 
         if ((int) $params->get('use_mcpforj_activation', 1) === 1) {

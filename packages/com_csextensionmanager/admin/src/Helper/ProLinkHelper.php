@@ -803,7 +803,7 @@ final class ProLinkHelper
      */
     public static function suggestedEmail(): string
     {
-        $candidates = [(string) ParamsHelper::get()->get('account_email', '')];
+        $candidates = [AccountHelper::accountEmail()];
 
         foreach (self::links() as $link) {
             $candidates[] = (string) ($link['email'] ?? '');

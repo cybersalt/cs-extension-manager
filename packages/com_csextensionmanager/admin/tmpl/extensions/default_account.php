@@ -98,7 +98,7 @@ $sourceText = match ($source) {
                         <button type="submit" class="btn btn-sm btn-secondary"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_SYNC')); ?></button>
                         <?php echo HTMLHelper::_('form.token'); ?>
                     </form>
-                    <?php if ($source === AccountHelper::SOURCE_ACCOUNT) : ?>
+                    <?php if ($source === AccountHelper::SOURCE_ACCOUNT || $source === AccountHelper::SOURCE_MANUAL) : ?>
                         <form method="post" action="<?php echo $this->escape($action('deactivate')); ?>" data-csem-confirm="<?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_DEACTIVATE_CONFIRM')); ?>">
                             <button type="submit" class="btn btn-sm btn-danger"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_DEACTIVATE')); ?></button>
                             <?php echo HTMLHelper::_('form.token'); ?>

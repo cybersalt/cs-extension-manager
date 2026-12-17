@@ -26,6 +26,7 @@ require $src . 'StateHelper.php';
 require $src . 'StoreClient.php';
 require $src . 'TemplatesHelper.php';
 
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\AccountHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\DisplayHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\FeedParser;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\InstallHelper;
@@ -269,6 +270,22 @@ $check('switchesToRestore: a part an install script switched on goes back off', 
 $check('switchesToRestore: a part switched off by the update goes back on', InstallHelper::switchesToRestore([548 => 1], [548 => 0]) === [548 => 1]);
 $check('switchesToRestore: nothing changed, nothing to do', InstallHelper::switchesToRestore([546 => 1, 547 => 0], [546 => 1, 547 => 0]) === []);
 $check('switchesToRestore: a part the update removed or added is left alone', InstallHelper::switchesToRestore([549 => 0], [550 => 1]) === []);
+
+// --- 0.2.1: the activation leaves the component params ----------------------
+$old = [
+    'download_id' => '', 'use_mcpforj_activation' => 1, 'health_dismissed' => '[]',
+    'account_installation_id' => '20261020120000_www.example.com_a1b2c3', 'account_email' => 'a@example.com',
+    'account_email_hash' => str_repeat('a', 64), 'account_status' => 'active', 'account_entitled' => '["pkg_x","csmcpforjjce"]',
+    'account_verified_at' => '2026-12-01 10:00:00',
+];
+$m = AccountHelper::paramsToMove($old);
+$check('paramsToMove: every account_* value moves, entitled becomes a list', $m !== null && $m['values']['installation_id'] === '20261020120000_www.example.com_a1b2c3' && $m['values']['entitled'] === ['pkg_x', 'csmcpforjjce'] && $m['values']['status'] === 'active');
+$check('paramsToMove: the moved keys and the empty Options box are removed, other params stay', $m !== null && \in_array('account_email_hash', $m['remove'], true) && \in_array('download_id', $m['remove'], true) && !\in_array('use_mcpforj_activation', $m['remove'], true) && !\in_array('health_dismissed', $m['remove'], true));
+$check('paramsToMove: an empty box alone moves nothing (every Options save writes it)', AccountHelper::paramsToMove(['download_id' => '', 'cache_hours' => 6]) === null);
+$check('paramsToMove: nothing to move', AccountHelper::paramsToMove(['cache_hours' => 6]) === null);
+$typed = AccountHelper::paramsToMove(['download_id' => '  20261020120000_www.example.com_a1b2c3:' . str_repeat('b', 64) . ' ']);
+$check('paramsToMove: a typed ID moves (trimmed) and leaves the params', $typed !== null && $typed['values'] === ['manual' => '20261020120000_www.example.com_a1b2c3:' . str_repeat('b', 64)] && $typed['remove'] === ['download_id']);
+$check('paramsToMove: a broken entitled list becomes empty', AccountHelper::paramsToMove(['account_entitled' => '{oops'])['values']['entitled'] === []);
 
 echo "\n{$count} checks, {$failures} failed\n";
 

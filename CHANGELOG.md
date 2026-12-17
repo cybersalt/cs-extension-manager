@@ -4,6 +4,9 @@ All notable changes to Cybersalt Extensions Manager are documented here. Only re
 
 ## [Unreleased]
 
+### 🔍 Security
+- **The Options page no longer carries the site's activation or download ID.** The activation (its email, its download ID and what cybersalt.com last said about it) moves out of the component's settings into the Extensions Manager's own table when you update, so it's no longer in the Options page's code for anyone who may open Options to read. A download ID you paste in Options is moved there too: the box stays empty afterwards and only shows the last four characters of the saved one. Leave it empty to keep that one, paste a new one to replace it, or click **Deactivate** on the Cybersalt account card to remove it (the card now offers Deactivate for a pasted ID as well). Translated into all 16 other languages.
+
 ### 🔧 Improvements
 - **Updates keep an extension switched off when you switched it off.** Updating, reinstalling or rolling back an extension used to switch it back on whenever its own installer switched itself on (every MCP for J add-on did, and MCP for J's package switched its own parts back on). The Extensions Manager now notes the on/off state of the extension and each part of a package before it installs, and puts back anything the installer changed. The History entry lists what was put back. Reported on GitHub (#1).
 
