@@ -2,6 +2,15 @@
     <h1>📋 Cybersalt Extensions Manager - Changelog</h1>
 
     <h2>
+        <span class="version-badge">Unreleased</span>
+    </h2>
+
+    <h3><span class="section-icon">🔧</span>Improvements</h3>
+    <ul>
+        <li><strong>Updates keep an extension switched off when you switched it off.</strong> Updating, reinstalling or rolling back an extension used to switch it back on whenever its own installer switched itself on (every MCP for J add-on did, and MCP for J's package switched its own parts back on). The Extensions Manager now notes the on/off state of the extension and each part of a package before it installs, and puts back anything the installer changed. The History entry lists what was put back. Reported on GitHub (#1).</li>
+    </ul>
+
+    <h2>
         <span class="version-badge">v0.2.0</span>
         <span class="date">2026-12-15</span>
     </h2>

@@ -20,6 +20,7 @@ $src = __DIR__ . '/../packages/com_csextensionmanager/admin/src/Helper/';
 require $src . 'AccountHelper.php';
 require $src . 'DisplayHelper.php';
 require $src . 'FeedParser.php';
+require $src . 'InstallHelper.php';
 require $src . 'ProLinkHelper.php';
 require $src . 'StateHelper.php';
 require $src . 'StoreClient.php';
@@ -27,6 +28,7 @@ require $src . 'TemplatesHelper.php';
 
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\DisplayHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\FeedParser;
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\InstallHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\ProLinkHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\StateHelper;
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\StoreClient;
@@ -261,6 +263,12 @@ $check('pick: only an ID for something else = unlinked', ProLinkHelper::pick($jk
 $check('pick: nothing at all = unlinked', ProLinkHelper::pick($jk, [], [], $answers)['state'] === ProLinkHelper::STATE_UNLINKED);
 $check('pick: an ID the store wasn\'t asked about = unknown (no false alarm)', ProLinkHelper::pick($jk, ['20261125120000_example.com_999999:' . str_repeat('d', 64)], [], $answers)['state'] === ProLinkHelper::STATE_UNKNOWN);
 $check('pick: working beats refused', ProLinkHelper::pick($jk, [$id3, $id1], [], $answers)['state'] === ProLinkHelper::STATE_LINKED);
+
+// --- An update keeps the admin's on/off choice (GitHub #1) ---------------
+$check('switchesToRestore: a part an install script switched on goes back off', InstallHelper::switchesToRestore([546 => 1, 547 => 0], [546 => 1, 547 => 1]) === [547 => 0]);
+$check('switchesToRestore: a part switched off by the update goes back on', InstallHelper::switchesToRestore([548 => 1], [548 => 0]) === [548 => 1]);
+$check('switchesToRestore: nothing changed, nothing to do', InstallHelper::switchesToRestore([546 => 1, 547 => 0], [546 => 1, 547 => 0]) === []);
+$check('switchesToRestore: a part the update removed or added is left alone', InstallHelper::switchesToRestore([549 => 0], [550 => 1]) === []);
 
 echo "\n{$count} checks, {$failures} failed\n";
 
