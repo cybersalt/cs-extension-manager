@@ -9,6 +9,7 @@ All notable changes to Cybersalt Extensions Manager are documented here. Only re
 
 ### 🔧 Improvements
 - **Updates keep an extension switched off when you switched it off.** Updating, reinstalling or rolling back an extension used to switch it back on whenever its own installer switched itself on (every MCP for J add-on did, and MCP for J's package switched its own parts back on). The Extensions Manager now notes the on/off state of the extension and each part of a package just before it installs, and switches back off anything the installer switched on. Something an update switches off on purpose stays off, and Joomla's own protected extensions are never touched. Each one kept off gets its own line in the History. Reported on GitHub (#1).
+- Installing from the command line (`php cli/joomla.php extension:install`) no longer fails when Debug System is on. The install message is shown only in the administrator.
 
 ## [0.2.0] - 2026-12-15
 

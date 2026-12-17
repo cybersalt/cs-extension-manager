@@ -397,6 +397,11 @@ return new class () implements InstallerScriptInterface {
      */
     private function renderInstallCard(string $type, bool $mcpforj, bool $emailsOn): void
     {
+        // A command-line install has no page to show a card on, and Uri::root() raises a warning there that Joomla turns into a failed install when Debug System is on.
+        if (!Factory::getApplication()->isClient('administrator')) {
+            return;
+        }
+
         $e = static fn (string $key): string => htmlspecialchars(Text::_($key), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         $title       = $type === 'update' ? $e('PKG_CSEXTENSIONMANAGER_CARD_TITLE_UPDATE') : $e('PKG_CSEXTENSIONMANAGER_CARD_TITLE_INSTALL');
