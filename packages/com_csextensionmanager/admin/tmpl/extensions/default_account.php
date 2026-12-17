@@ -24,6 +24,9 @@ $source     = $account['source'];
 $status     = $account['status'];
 $optionsUrl = Route::_('index.php?option=com_config&view=component&component=com_csextensionmanager', false);
 $action     = static fn (string $task): string => Route::_('index.php?option=com_csextensionmanager&task=account.' . $task, false);
+// A download ID pasted in Options is stored (valid or not): Deactivate removes that first.
+$pasted     = $source === AccountHelper::SOURCE_MANUAL || $account['manual_invalid'];
+$confirm    = Text::_($pasted ? 'COM_CSEXTENSIONMANAGER_ACCOUNT_REMOVE_PASTED_CONFIRM' : 'COM_CSEXTENSIONMANAGER_ACCOUNT_DEACTIVATE_CONFIRM');
 
 $sourceText = match ($source) {
     AccountHelper::SOURCE_MANUAL  => Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_SOURCE_MANUAL'),
@@ -40,7 +43,15 @@ $sourceText = match ($source) {
         </div>
 
         <?php if ($account['manual_invalid']) : ?>
-            <div class="alert alert-warning small py-2"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_MANUAL_INVALID')); ?></div>
+            <div class="alert alert-warning small py-2 d-flex flex-wrap align-items-center gap-2">
+                <span><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_MANUAL_INVALID')); ?></span>
+                <?php if ($this->canConfigure) : ?>
+                    <form method="post" action="<?php echo $this->escape($action('deactivate')); ?>" data-csem-confirm="<?php echo $this->escape($confirm); ?>">
+                        <button type="submit" class="btn btn-sm btn-danger"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_DEACTIVATE')); ?></button>
+                        <?php echo HTMLHelper::_('form.token'); ?>
+                    </form>
+                <?php endif; ?>
+            </div>
         <?php endif; ?>
 
         <?php if ($source === AccountHelper::SOURCE_NONE) : ?>
@@ -98,8 +109,8 @@ $sourceText = match ($source) {
                         <button type="submit" class="btn btn-sm btn-secondary"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_SYNC')); ?></button>
                         <?php echo HTMLHelper::_('form.token'); ?>
                     </form>
-                    <?php if ($source === AccountHelper::SOURCE_ACCOUNT || $source === AccountHelper::SOURCE_MANUAL) : ?>
-                        <form method="post" action="<?php echo $this->escape($action('deactivate')); ?>" data-csem-confirm="<?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_DEACTIVATE_CONFIRM')); ?>">
+                    <?php if (($source === AccountHelper::SOURCE_ACCOUNT || $source === AccountHelper::SOURCE_MANUAL) && !$account['manual_invalid']) : ?>
+                        <form method="post" action="<?php echo $this->escape($action('deactivate')); ?>" data-csem-confirm="<?php echo $this->escape($confirm); ?>">
                             <button type="submit" class="btn btn-sm btn-danger"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_DEACTIVATE')); ?></button>
                             <?php echo HTMLHelper::_('form.token'); ?>
                         </form>

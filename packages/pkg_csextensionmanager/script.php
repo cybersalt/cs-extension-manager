@@ -110,12 +110,16 @@ return new class () implements InstallerScriptInterface {
             $this->safely(fn () => $this->renameStoredTitles($db));
 
             // 0.2.1: the site activation and a pasted download ID move out of the
-            // component params, so the Options page no longer carries them. When the
-            // manager updates itself its old classes are already loaded in this
-            // request; then the first screen opened afterwards does the move.
-            $this->safely(function () use ($ns) {
+            // component params, so the Options page no longer carries them. Done
+            // here, during the update, so an Options save can't drop them first.
+            // When the manager updates itself (or Joomla's updater asked it for the
+            // download ID) its old classes are already loaded in this request, so
+            // the same move is done with plain queries.
+            $this->safely(function () use ($ns, $db) {
                 if (method_exists($ns . 'AccountHelper', 'absorbParams')) {
                     ($ns . 'AccountHelper')::absorbParams();
+                } else {
+                    $this->moveAccountParams($db);
                 }
             });
         }
@@ -221,6 +225,101 @@ return new class () implements InstallerScriptInterface {
      * Joomla keeps the update site name and our task title as first saved, so
      * swap the old name in those two places.
      */
+    private function moveAccountParams(DatabaseInterface $db): void
+    {
+        $fields = [
+            'installation_id', 'email', 'email_hash', 'status', 'message', 'entitled',
+            'renewal_url', 'signup_url', 'verified_at', 'verified_for',
+        ];
+        $where  = $db->quoteName('type') . ' = ' . $db->quote('component')
+            . ' AND ' . $db->quoteName('element') . ' = ' . $db->quote('com_csextensionmanager');
+        $params = json_decode((string) $db->setQuery(
+            $db->createQuery()->select($db->quoteName('params'))->from($db->quoteName('#__extensions'))->where($where)
+        )->loadResult(), true);
+
+        if (!\is_array($params)) {
+            return;
+        }
+
+        $values = [];
+
+        foreach ($fields as $field) {
+            if (!\array_key_exists('account_' . $field, $params)) {
+                continue;
+            }
+
+            $value = $params['account_' . $field];
+
+            if ($field === 'entitled') {
+                $list  = \is_array($value) ? $value : json_decode((string) $value, true);
+                $value = array_values(array_map('strval', \is_array($list) ? $list : []));
+            } else {
+                $value = \is_scalar($value) ? (string) $value : '';
+            }
+
+            $values[$field] = $value;
+            unset($params['account_' . $field]);
+        }
+
+        $manual = isset($params['download_id']) && \is_scalar($params['download_id']) ? trim((string) $params['download_id']) : '';
+
+        if ($manual !== '') {
+            $values['manual'] = $manual;
+        }
+
+        if ($values === []) {
+            return;
+        }
+
+        unset($params['download_id']);
+
+        $key = 'account.v1';
+        $db->transactionStart();
+
+        try {
+            $raw = $db->setQuery(
+                (string) $db->createQuery()->select($db->quoteName('data'))->from($db->quoteName('#__csextensionmanager_cache'))
+                    ->where($db->quoteName('cache_key') . ' = ' . $db->quote($key)) . ' FOR UPDATE'
+            )->loadResult();
+            $row = $raw === null ? [] : json_decode((string) $raw, true);
+
+            if (!\is_array($row)) {
+                throw new \RuntimeException('Stored activation unreadable');
+            }
+
+            // An empty value never replaces a filled one.
+            foreach ($values as $name => $value) {
+                if (($value === '' || $value === []) && isset($row[$name]) && $row[$name] !== '' && $row[$name] !== []) {
+                    continue;
+                }
+
+                $row[$name] = $value;
+            }
+
+            $json    = (string) json_encode($row, JSON_UNESCAPED_SLASHES);
+            $fetched = Factory::getDate()->toSql();
+            $query   = $db->createQuery()->setQuery(
+                'INSERT INTO ' . $db->quoteName('#__csextensionmanager_cache')
+                . ' (' . implode(', ', $db->quoteName(['cache_key', 'fetched', 'data'])) . ') VALUES (:key, :fetched, :data)'
+                . ' ON DUPLICATE KEY UPDATE ' . $db->quoteName('fetched') . ' = VALUES(' . $db->quoteName('fetched') . '), '
+                . $db->quoteName('data') . ' = VALUES(' . $db->quoteName('data') . ')'
+            )->bind(':key', $key)->bind(':fetched', $fetched)->bind(':data', $json);
+            $db->setQuery($query)->execute();
+
+            $paramsJson = (string) json_encode((object) $params);
+            $db->setQuery(
+                $db->createQuery()->update($db->quoteName('#__extensions'))
+                    ->set($db->quoteName('params') . ' = :params')->where($where)->bind(':params', $paramsJson)
+            )->execute();
+
+            $db->transactionCommit();
+        } catch (\Throwable $e) {
+            $db->transactionRollback();
+
+            throw $e;
+        }
+    }
+
     private function renameStoredTitles(DatabaseInterface $db): void
     {
         $old = 'Cybersalt Extension Manager';

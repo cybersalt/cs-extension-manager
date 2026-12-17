@@ -14,6 +14,7 @@ namespace Cybersalt\Component\Csextensionmanager\Administrator\Helper;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Log\Log;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
@@ -325,10 +326,11 @@ final class AccountHelper
      * opens the manager. Nobody has to find a button (Tim, 2026-12-03: "one
      * address to activate everything").
      *
-     * Only MCP for J's activation runs by itself. This manager's own account
-     * fields and a pasted ID can be set by someone with Options rights alone,
-     * and activating here already spreads; for those the admin is asked to
-     * click "Put the ID on all update sites" (a form with a token).
+     * Only MCP for J's activation runs by itself. This manager's own
+     * activation (the account card's Activate) and a pasted ID need only
+     * Options rights, and activating here already spreads; for those the
+     * admin is asked to click "Put the ID on all update sites" (a form with a
+     * token).
      *
      * @return  void
      *
@@ -405,8 +407,8 @@ final class AccountHelper
     }
 
     /**
-     * Forget the download ID in use: a pasted one when that's what the site
-     * uses, otherwise this manager's own activation (MCP for J's activation is
+     * Forget a download ID pasted in Options when one is stored (valid or
+     * not), otherwise this manager's own activation (MCP for J's activation is
      * left alone), and take it off the update sites.
      *
      * @return  void
@@ -417,7 +419,8 @@ final class AccountHelper
     {
         $old = self::getDlid();
 
-        if (self::getSource() === self::SOURCE_MANUAL) {
+        // A pasted ID goes first, even one that isn't valid (ignored, but stored).
+        if (self::hasManual()) {
             self::saveAccount(['manual' => null]);
         } else {
             self::saveAccount(array_fill_keys(self::ACCOUNT_FIELDS, null));
@@ -552,17 +555,62 @@ final class AccountHelper
      */
     public static function absorbParams(): bool
     {
-        $moved = self::paramsToMove(ParamsHelper::get()->toArray());
+        static $tried = '';
 
-        if ($moved === null) {
+        $params = ParamsHelper::get();
+        $moved  = self::paramsToMove($params->toArray());
+
+        // Once per state of the params: a failed params write isn't retried on every read.
+        if ($moved === null || $tried === md5($params->toString())) {
             return false;
         }
 
+        $tried = md5($params->toString());
+
         // The row first: if that write fails the params stay, so nothing is lost.
-        self::saveAccount($moved['values']);
+        self::saveAccount($moved['values'], true);
         ParamsHelper::save(array_fill_keys($moved['remove'], null));
 
         return true;
+    }
+
+    /**
+     * Is a download ID pasted in Options stored (valid or not)?
+     *
+     * @return  boolean
+     *
+     * @since   0.2.1
+     */
+    public static function hasManual(): bool
+    {
+        return trim((string) (self::account()['manual'] ?? '')) !== '';
+    }
+
+    /**
+     * Merge moved values into the stored row: an empty value from the params
+     * never replaces a filled one (an old Options form posts its hidden fields
+     * empty). Pure, unit tested.
+     *
+     * @param   array<string, mixed>  $row     Stored values.
+     * @param   array<string, mixed>  $values  Values to merge.
+     *
+     * @return  array<string, mixed>
+     *
+     * @since   0.2.1
+     */
+    public static function mergeKeepingFilled(array $row, array $values): array
+    {
+        foreach ($values as $name => $value) {
+            $empty = $value === '' || $value === [];
+
+            if ($empty && isset($row[$name]) && $row[$name] !== '' && $row[$name] !== []) {
+                continue;
+            }
+
+            $row[$name] = $value;
+        }
+
+        return $row;
     }
 
     /**
@@ -626,6 +674,7 @@ final class AccountHelper
             self::absorbParams();
         } catch (\Throwable $e) {
             // Left in the params; the next request tries again.
+            Log::add('Extensions Manager: moving the activation out of the component params failed: ' . $e->getMessage(), Log::WARNING, 'csextensionmanager');
         }
 
         return self::$account ??= self::readAccount();
@@ -648,78 +697,108 @@ final class AccountHelper
     }
 
     /**
-     * @return  array<string, mixed>
+     * @return  array<string, mixed>  The stored row; [] when there is none or it can't be read.
      *
      * @since   0.2.1
      */
     private static function readAccount(): array
     {
         try {
-            $db  = Factory::getContainer()->get(DatabaseInterface::class);
-            $raw = $db->setQuery(
-                $db->createQuery()
-                    ->select($db->quoteName('data'))
-                    ->from($db->quoteName('#__csextensionmanager_cache'))
-                    ->where($db->quoteName('cache_key') . ' = ' . $db->quote(self::ACCOUNT_KEY))
-            )->loadResult();
+            return self::readAccountStrict(Factory::getContainer()->get(DatabaseInterface::class), false);
         } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * The stored row. Throws on a database error or a row that won't decode,
+     * so a write never mistakes "couldn't read" for "nothing stored".
+     *
+     * @param   DatabaseInterface  $db         Database.
+     * @param   boolean            $forUpdate  Lock the row (inside a transaction).
+     *
+     * @return  array<string, mixed>  [] when there's no row.
+     *
+     * @since   0.2.1
+     */
+    private static function readAccountStrict(DatabaseInterface $db, bool $forUpdate): array
+    {
+        $sql = (string) $db->createQuery()
+            ->select($db->quoteName('data'))
+            ->from($db->quoteName('#__csextensionmanager_cache'))
+            ->where($db->quoteName('cache_key') . ' = ' . $db->quote(self::ACCOUNT_KEY));
+
+        $raw = $db->setQuery($sql . ($forUpdate ? ' FOR UPDATE' : ''))->loadResult();
+
+        if ($raw === null) {
             return [];
         }
 
         $data = json_decode((string) $raw, true);
 
-        return \is_array($data) ? $data : [];
+        if (!\is_array($data)) {
+            throw new \RuntimeException('The stored activation could not be read.');
+        }
+
+        return $data;
     }
 
     /**
      * Merge values into the stored activation; a null value removes the key.
-     * Throws when the database refuses, so a caller never drops the old copy.
+     * Read, merge and write happen in one transaction with the row locked, so
+     * two requests can't drop each other's values. Throws when the database
+     * refuses, so a caller never drops the old copy.
      *
-     * @param   array<string, mixed>  $values  Values to set.
+     * @param   array<string, mixed>  $values     Values to set.
+     * @param   boolean               $keepFilled  Empty values don't replace filled ones (moving old params).
      *
      * @return  void
      *
      * @since   0.2.1
      */
-    private static function saveAccount(array $values): void
+    private static function saveAccount(array $values, bool $keepFilled = false): void
     {
-        $data = self::readAccount();
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $db->transactionStart();
 
-        foreach ($values as $name => $value) {
-            if ($value === null) {
-                unset($data[$name]);
+        try {
+            $data = self::readAccountStrict($db, true);
+
+            if ($keepFilled) {
+                $data = self::mergeKeepingFilled($data, $values);
             } else {
-                $data[$name] = $value;
+                foreach ($values as $name => $value) {
+                    if ($value === null) {
+                        unset($data[$name]);
+                    } else {
+                        $data[$name] = $value;
+                    }
+                }
             }
-        }
 
-        $db      = Factory::getContainer()->get(DatabaseInterface::class);
-        $json    = (string) json_encode($data, JSON_UNESCAPED_SLASHES);
-        $fetched = Factory::getDate()->toSql();
-        $key     = self::ACCOUNT_KEY;
+            $json    = (string) json_encode($data, JSON_UNESCAPED_SLASHES);
+            $fetched = Factory::getDate()->toSql();
+            $key     = self::ACCOUNT_KEY;
 
-        $exists = (int) $db->setQuery(
-            $db->createQuery()
-                ->select('COUNT(*)')
-                ->from($db->quoteName('#__csextensionmanager_cache'))
-                ->where($db->quoteName('cache_key') . ' = :key')
+            // One statement, so a first write from two requests at once can't collide.
+            $query = $db->createQuery()
+                ->setQuery(
+                    'INSERT INTO ' . $db->quoteName('#__csextensionmanager_cache')
+                    . ' (' . implode(', ', $db->quoteName(['cache_key', 'fetched', 'data'])) . ')'
+                    . ' VALUES (:key, :fetched, :data)'
+                    . ' ON DUPLICATE KEY UPDATE ' . $db->quoteName('fetched') . ' = VALUES(' . $db->quoteName('fetched') . '), '
+                    . $db->quoteName('data') . ' = VALUES(' . $db->quoteName('data') . ')'
+                )
                 ->bind(':key', $key)
-        )->loadResult() > 0;
+                ->bind(':fetched', $fetched)
+                ->bind(':data', $json);
+            $db->setQuery($query)->execute();
+            $db->transactionCommit();
+        } catch (\Throwable $e) {
+            $db->transactionRollback();
 
-        $query = $db->createQuery();
-
-        if ($exists) {
-            $query->update($db->quoteName('#__csextensionmanager_cache'))
-                ->set($db->quoteName('fetched') . ' = :fetched')
-                ->set($db->quoteName('data') . ' = :data')
-                ->where($db->quoteName('cache_key') . ' = :key');
-        } else {
-            $query->insert($db->quoteName('#__csextensionmanager_cache'))
-                ->columns($db->quoteName(['cache_key', 'fetched', 'data']))
-                ->values(':key, :fetched, :data');
+            throw $e;
         }
-
-        $db->setQuery($query->bind(':key', $key)->bind(':fetched', $fetched)->bind(':data', $json))->execute();
 
         self::$account = $data;
     }

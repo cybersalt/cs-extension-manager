@@ -13,6 +13,7 @@ namespace Cybersalt\Component\Csextensionmanager\Administrator\Field;
 \defined('_JEXEC') or die;
 
 use Cybersalt\Component\Csextensionmanager\Administrator\Helper\AccountHelper;
+use Cybersalt\Component\Csextensionmanager\Administrator\Helper\ParamsHelper;
 use Joomla\CMS\Form\Field\PasswordField;
 use Joomla\CMS\Language\Text;
 
@@ -49,6 +50,14 @@ final class DownloadidField extends PasswordField
         }
 
         $html = parent::getInput();
+
+        // savedManualTail() has just tried to move the activation out of the
+        // params; if it's still there, a save here would drop it.
+        if (ParamsHelper::get()->exists('account_installation_id')) {
+            $html .= '<div class="alert alert-warning small mt-2 mb-0">'
+                . htmlspecialchars(Text::_('COM_CSEXTENSIONMANAGER_FIELD_ACCOUNT_NOT_MOVED'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                . '</div>';
+        }
 
         if ($tail !== '') {
             $html .= '<div class="form-text">'

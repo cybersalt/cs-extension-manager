@@ -266,10 +266,13 @@ $check('pick: an ID the store wasn\'t asked about = unknown (no false alarm)', P
 $check('pick: working beats refused', ProLinkHelper::pick($jk, [$id3, $id1], [], $answers)['state'] === ProLinkHelper::STATE_LINKED);
 
 // --- An update keeps the admin's on/off choice (GitHub #1) ---------------
-$check('switchesToRestore: a part an install script switched on goes back off', InstallHelper::switchesToRestore([546 => 1, 547 => 0], [546 => 1, 547 => 1]) === [547 => 0]);
-$check('switchesToRestore: a part switched off by the update goes back on', InstallHelper::switchesToRestore([548 => 1], [548 => 0]) === [548 => 1]);
-$check('switchesToRestore: nothing changed, nothing to do', InstallHelper::switchesToRestore([546 => 1, 547 => 0], [546 => 1, 547 => 0]) === []);
-$check('switchesToRestore: a part the update removed or added is left alone', InstallHelper::switchesToRestore([549 => 0], [550 => 1]) === []);
+$on  = ['enabled' => 1, 'protected' => 0, 'locked' => 0];
+$off = ['enabled' => 0, 'protected' => 0, 'locked' => 0];
+$check('switchedBackOn: a part an install script switched on goes back off', InstallHelper::switchedBackOn([546 => 1, 547 => 0], [546 => $on, 547 => $on]) === [547]);
+$check('switchedBackOn: a part the update switched off on purpose stays off', InstallHelper::switchedBackOn([548 => 1], [548 => $off]) === []);
+$check('switchedBackOn: nothing changed, nothing to do', InstallHelper::switchedBackOn([546 => 1, 547 => 0], [546 => $on, 547 => $off]) === []);
+$check('switchedBackOn: a part the update removed or added is left alone', InstallHelper::switchedBackOn([549 => 0], [550 => $on]) === []);
+$check('switchedBackOn: protected or locked rows are never touched', InstallHelper::switchedBackOn([551 => 0, 552 => 0], [551 => ['protected' => 1] + $on, 552 => ['locked' => 1] + $on]) === []);
 
 // --- 0.2.1: the activation leaves the component params ----------------------
 $old = [
@@ -286,6 +289,9 @@ $check('paramsToMove: nothing to move', AccountHelper::paramsToMove(['cache_hour
 $typed = AccountHelper::paramsToMove(['download_id' => '  20261020120000_www.example.com_a1b2c3:' . str_repeat('b', 64) . ' ']);
 $check('paramsToMove: a typed ID moves (trimmed) and leaves the params', $typed !== null && $typed['values'] === ['manual' => '20261020120000_www.example.com_a1b2c3:' . str_repeat('b', 64)] && $typed['remove'] === ['download_id']);
 $check('paramsToMove: a broken entitled list becomes empty', AccountHelper::paramsToMove(['account_entitled' => '{oops'])['values']['entitled'] === []);
+
+$check('mergeKeepingFilled: an empty value never replaces a filled one', AccountHelper::mergeKeepingFilled(['installation_id' => 'abc', 'entitled' => ['x']], ['installation_id' => '', 'entitled' => []]) === ['installation_id' => 'abc', 'entitled' => ['x']]);
+$check('mergeKeepingFilled: filled values replace, new keys are added', AccountHelper::mergeKeepingFilled(['status' => 'lapsed'], ['status' => 'active', 'email' => 'a@example.com', 'message' => '']) === ['status' => 'active', 'email' => 'a@example.com', 'message' => '']);
 
 echo "\n{$count} checks, {$failures} failed\n";
 

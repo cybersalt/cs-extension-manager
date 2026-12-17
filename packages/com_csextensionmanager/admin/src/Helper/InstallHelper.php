@@ -17,6 +17,7 @@ use Joomla\CMS\Http\HttpFactory;
 use Joomla\CMS\Installer\Installer;
 use Joomla\CMS\Installer\InstallerHelper;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Log\Log;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 
@@ -173,8 +174,9 @@ final class InstallHelper
         }
 
         // On/off state of what's already installed (the item and, for a
-        // package, its parts), so an update can't switch anything back on.
-        $switches = $row !== null ? self::switchStates($row) : [];
+        // package, its parts), read now, right before the install, so an
+        // update can't switch back on what the admin switched off.
+        $switches = $row !== null ? self::switchStates((int) $row->extension_id, (string) $row->type) : [];
 
         // 4. Install. Extension install scripts echo their own HTML cards;
         //    swallow them so they don't end up in a JSON response.
@@ -207,13 +209,9 @@ final class InstallHelper
         }
 
         // Some install scripts switch themselves on for every update (MCP for J
-        // add-ons did, GitHub #1). An update keeps the admin's on/off choice.
-        $kept    = self::restoreSwitches($switches);
-        $details = array_column($messages, 'text');
-
-        if ($kept !== []) {
-            $details[] = 'On/off state put back after the update: ' . implode(', ', $kept);
-        }
+        // add-ons did, GitHub #1). What the admin switched off stays off; each
+        // one is logged after the install's own History line.
+        $keptOff = self::keepSwitchedOff($switches);
 
         AccountHelper::syncUpdateSites();
         self::forgetUpdates($item);
@@ -237,111 +235,153 @@ final class InstallHelper
             $from,
             $to,
             $message,
-            implode("\n", $details),
+            implode("\n", array_column($messages, 'text')),
             (int) round((microtime(true) - $start) * 1000)
         );
+
+        foreach ($keptOff as $kept) {
+            LogHelper::log(
+                LogHelper::ACTION_DISABLE,
+                $kept['ok'] ? LogHelper::STATUS_SUCCESS : LogHelper::STATUS_WARNING,
+                $kept['element'],
+                $kept['title'],
+                $to,
+                '',
+                $kept['message']
+            );
+        }
 
         return ['ok' => true, 'message' => $message, 'messages' => $messages, 'action' => $action, 'from' => $from, 'to' => $to];
     }
 
     /**
-     * On/off state of an installed extension and, for a package, of its parts.
+     * On/off state of an installed extension and, for a package, of its parts,
+     * read fresh from the database.
      *
-     * @param   object  $row  The installed extension's row.
+     * @param   int     $id    The installed extension's id.
+     * @param   string  $type  Its type.
      *
      * @return  array<int, int>  extension_id => enabled.
      *
      * @since   0.2.1
      */
-    private static function switchStates(object $row): array
+    private static function switchStates(int $id, string $type): array
     {
-        $rows = [$row];
-
-        if ((string) $row->type === 'package') {
-            $rows = array_merge($rows, InstalledHelper::children((int) $row->extension_id));
-        }
-
-        $states = [];
-
-        foreach ($rows as $r) {
-            $states[(int) $r->extension_id] = (int) $r->enabled;
-        }
-
-        return $states;
-    }
-
-    /**
-     * Which rows an install changed the on/off state of. Pure, unit tested.
-     *
-     * @param   array<int, int>  $before  extension_id => enabled before the install.
-     * @param   array<int, int>  $after   extension_id => enabled after it (rows gone are absent).
-     *
-     * @return  array<int, int>  extension_id => the state to put back.
-     *
-     * @since   0.2.1
-     */
-    public static function switchesToRestore(array $before, array $after): array
-    {
-        $restore = [];
-
-        foreach ($before as $id => $was) {
-            if (\array_key_exists($id, $after) && (int) $after[$id] !== (int) $was) {
-                $restore[(int) $id] = (int) $was;
-            }
-        }
-
-        return $restore;
-    }
-
-    /**
-     * Put back the on/off state an install script changed.
-     *
-     * @param   array<int, int>  $before  switchStates() from before the install.
-     *
-     * @return  string[]  Names of the rows put back.
-     *
-     * @since   0.2.1
-     */
-    private static function restoreSwitches(array $before): array
-    {
-        if ($before === []) {
-            return [];
-        }
-
-        $names = [];
-
         try {
             $db    = Factory::getContainer()->get(DatabaseInterface::class);
             $query = $db->createQuery()
-                ->select($db->quoteName(['extension_id', 'enabled', 'name', 'type', 'folder', 'element', 'client_id']))
+                ->select($db->quoteName(['extension_id', 'enabled']))
                 ->from($db->quoteName('#__extensions'))
-                ->whereIn($db->quoteName('extension_id'), array_keys($before), ParameterType::INTEGER);
-            $rows  = $db->setQuery($query)->loadObjectList('extension_id') ?: [];
-            $after = array_map(static fn (object $r): int => (int) $r->enabled, $rows);
+                ->where($db->quoteName('extension_id') . ' = :id')
+                ->bind(':id', $id, ParameterType::INTEGER);
 
-            foreach (self::switchesToRestore($before, $after) as $id => $state) {
-                $update = $db->createQuery()
-                    ->update($db->quoteName('#__extensions'))
-                    ->set($db->quoteName('enabled') . ' = :enabled')
-                    ->where($db->quoteName('extension_id') . ' = :id')
-                    ->bind(':enabled', $state, ParameterType::INTEGER)
-                    ->bind(':id', $id, ParameterType::INTEGER);
-                $db->setQuery($update)->execute();
-
-                $names[] = InstalledHelper::label($rows[$id]) . ($state === 1 ? ' (on)' : ' (off)');
+            if ($type === 'package') {
+                $query->orWhere($db->quoteName('package_id') . ' = :pid')
+                    ->bind(':pid', $id, ParameterType::INTEGER);
             }
+
+            $states = [];
+
+            foreach ($db->setQuery($query)->loadObjectList() ?: [] as $r) {
+                $states[(int) $r->extension_id] = (int) $r->enabled;
+            }
+
+            return $states;
         } catch (\Throwable $e) {
-            // Leave it as the installer left it; the install itself worked.
-            $names[] = 'not checked (' . $e->getMessage() . ')';
+            return [];
+        }
+    }
+
+    /**
+     * Which rows an install switched on that were off before. Only that
+     * direction: an update that switches a part off on purpose (a retired or
+     * replaced plugin) keeps it off. Protected and locked rows (Joomla's own)
+     * are never touched. Pure, unit tested.
+     *
+     * @param   array<int, int>                                     $before  extension_id => enabled before the install.
+     * @param   array<int, array{enabled: int, protected: int, locked: int}>  $after   Rows after it (rows gone are absent).
+     *
+     * @return  int[]  extension_ids to switch back off.
+     *
+     * @since   0.2.1
+     */
+    public static function switchedBackOn(array $before, array $after): array
+    {
+        $ids = [];
+
+        foreach ($before as $id => $was) {
+            $now = $after[$id] ?? null;
+
+            if (
+                $now !== null && (int) $was === 0 && (int) $now['enabled'] === 1
+                && (int) ($now['protected'] ?? 0) === 0 && (int) ($now['locked'] ?? 0) === 0
+            ) {
+                $ids[] = (int) $id;
+            }
         }
 
-        if ($names !== []) {
+        return $ids;
+    }
+
+    /**
+     * Switch back off whatever the install scripts switched on.
+     *
+     * @param   array<int, int>  $before  switchStates() from before the install.
+     *
+     * @return  array<int, array{ok: bool, element: string, title: string, message: string}>  One entry per row (or one failure).
+     *
+     * @since   0.2.1
+     */
+    private static function keepSwitchedOff(array $before): array
+    {
+        if (!\in_array(0, $before, true)) {
+            return [];
+        }
+
+        $kept = [];
+
+        try {
+            $db   = Factory::getContainer()->get(DatabaseInterface::class);
+            $rows = $db->setQuery(
+                $db->createQuery()
+                    ->select($db->quoteName(['extension_id', 'enabled', 'protected', 'locked', 'name', 'type', 'folder', 'element', 'client_id']))
+                    ->from($db->quoteName('#__extensions'))
+                    ->whereIn($db->quoteName('extension_id'), array_keys($before), ParameterType::INTEGER)
+            )->loadObjectList('extension_id') ?: [];
+
+            $after = array_map(static fn (object $r): array => ['enabled' => (int) $r->enabled, 'protected' => (int) $r->protected, 'locked' => (int) $r->locked], $rows);
+
+            foreach (self::switchedBackOn($before, $after) as $id) {
+                $db->setQuery(
+                    $db->createQuery()
+                        ->update($db->quoteName('#__extensions'))
+                        ->set($db->quoteName('enabled') . ' = 0')
+                        ->where($db->quoteName('extension_id') . ' = :id')
+                        ->bind(':id', $id, ParameterType::INTEGER)
+                )->execute();
+
+                $name   = InstalledHelper::label($rows[$id]);
+                $kept[] = [
+                    'ok'      => true,
+                    'element' => (string) $rows[$id]->element,
+                    'title'   => $name,
+                    'message' => Text::sprintf('COM_CSEXTENSIONMANAGER_LOG_KEPT_OFF', $name),
+                ];
+            }
+        } catch (\Throwable $e) {
+            // The install itself worked; say the check didn't, and keep the SQL out of the History.
+            Log::add('Extensions Manager: on/off check after an update failed: ' . $e->getMessage(), Log::WARNING, 'csextensionmanager');
+
+            $kept[] = ['ok' => false, 'element' => '', 'title' => '', 'message' => Text::_('COM_CSEXTENSIONMANAGER_LOG_KEPT_OFF_FAILED')];
+        }
+
+        if ($kept !== []) {
             foreach (['com_plugins', 'com_modules', '_system'] as $group) {
                 ParamsHelper::cleanCacheGroup($group);
             }
         }
 
-        return $names;
+        return $kept;
     }
 
     /**
