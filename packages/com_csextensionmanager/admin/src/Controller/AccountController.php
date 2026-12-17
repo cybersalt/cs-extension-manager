@@ -84,7 +84,10 @@ final class AccountController extends BaseController
         $this->checkToken();
         PermissionHelper::requireConfigure();
 
-        AccountHelper::deactivate();
+        $target = $this->input->post->getCmd('target', '');
+        $target = \in_array($target, [AccountHelper::DEACTIVATE_PASTED, AccountHelper::DEACTIVATE_ACCOUNT], true) ? $target : '';
+
+        AccountHelper::deactivate($target);
         CatalogHelper::clear();
 
         $this->setMessage(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_DEACTIVATED'));

@@ -48,6 +48,7 @@ $sourceText = match ($source) {
                 <?php if ($this->canConfigure) : ?>
                     <form method="post" action="<?php echo $this->escape($action('deactivate')); ?>" data-csem-confirm="<?php echo $this->escape($confirm); ?>">
                         <button type="submit" class="btn btn-sm btn-danger"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_DEACTIVATE')); ?></button>
+                        <input type="hidden" name="target" value="<?php echo AccountHelper::DEACTIVATE_PASTED; ?>">
                         <?php echo HTMLHelper::_('form.token'); ?>
                     </form>
                 <?php endif; ?>
@@ -112,6 +113,7 @@ $sourceText = match ($source) {
                     <?php if (($source === AccountHelper::SOURCE_ACCOUNT || $source === AccountHelper::SOURCE_MANUAL) && !$account['manual_invalid']) : ?>
                         <form method="post" action="<?php echo $this->escape($action('deactivate')); ?>" data-csem-confirm="<?php echo $this->escape($confirm); ?>">
                             <button type="submit" class="btn btn-sm btn-danger"><?php echo $this->escape(Text::_('COM_CSEXTENSIONMANAGER_ACCOUNT_DEACTIVATE')); ?></button>
+                            <input type="hidden" name="target" value="<?php echo $pasted ? AccountHelper::DEACTIVATE_PASTED : AccountHelper::DEACTIVATE_ACCOUNT; ?>">
                             <?php echo HTMLHelper::_('form.token'); ?>
                         </form>
                     <?php endif; ?>

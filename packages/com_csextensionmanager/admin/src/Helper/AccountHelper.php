@@ -90,6 +90,12 @@ final class AccountHelper
      */
     private static ?array $account = null;
 
+    /** deactivate(): the download ID pasted in Options. */
+    public const DEACTIVATE_PASTED = 'pasted';
+
+    /** deactivate(): this manager's own activation. */
+    public const DEACTIVATE_ACCOUNT = 'account';
+
     /**
      * The download ID in use, or ''.
      *
@@ -407,23 +413,31 @@ final class AccountHelper
     }
 
     /**
-     * Forget a download ID pasted in Options when one is stored (valid or
-     * not), otherwise this manager's own activation (MCP for J's activation is
-     * left alone), and take it off the update sites.
+     * Forget a download ID pasted in Options (valid or not), or this
+     * manager's own activation (MCP for J's activation is left alone), and
+     * take it off the update sites.
+     *
+     * @param   string  $target  DEACTIVATE_PASTED or DEACTIVATE_ACCOUNT, as the
+     *                           button the admin clicked says; '' = the pasted
+     *                           ID when one is stored, else the activation.
      *
      * @return  void
      *
      * @since   0.1.0
      */
-    public static function deactivate(): void
+    public static function deactivate(string $target = ''): void
     {
         $old = self::getDlid();
 
-        // A pasted ID goes first, even one that isn't valid (ignored, but stored).
-        if (self::hasManual()) {
+        if ($target === '') {
+            $target = self::hasManual() ? self::DEACTIVATE_PASTED : self::DEACTIVATE_ACCOUNT;
+        }
+
+        if ($target === self::DEACTIVATE_PASTED) {
             self::saveAccount(['manual' => null]);
         } else {
-            self::saveAccount(array_fill_keys(self::ACCOUNT_FIELDS, null));
+            // Removing the whole activation may replace a row that can't be read.
+            self::saveAccount(array_fill_keys(self::ACCOUNT_FIELDS, null), false, true);
         }
 
         // Whatever wins now (manual / MCP for J / nothing) goes onto the update sites.
@@ -567,9 +581,12 @@ final class AccountHelper
 
         $tried = md5($params->toString());
 
-        // The row first: if that write fails the params stay, so nothing is lost.
-        self::saveAccount($moved['values'], true);
-        ParamsHelper::save(array_fill_keys($moved['remove'], null));
+        // Row and params in one transaction: both change or neither does, so
+        // leftover params can never undo a later Activate or Deactivate.
+        // Keep in step with moveAccountParams() in the package script.
+        self::saveAccount($moved['values'], true, false, static function () use ($moved): void {
+            ParamsHelper::save(array_fill_keys($moved['remove'], null));
+        });
 
         return true;
     }
@@ -614,7 +631,9 @@ final class AccountHelper
     }
 
     /**
-     * What absorbParams() moves. Pure, unit tested.
+     * What absorbParams() moves. Pure, unit tested. Keep in step with
+     * moveAccountParams() in the package script (used while an older copy of
+     * this class is loaded).
      *
      * @param   array<string, mixed>  $params  Component params.
      *
@@ -737,7 +756,7 @@ final class AccountHelper
         $data = json_decode((string) $raw, true);
 
         if (!\is_array($data)) {
-            throw new \RuntimeException('The stored activation could not be read.');
+            throw new \UnexpectedValueException('The stored activation could not be read.');
         }
 
         return $data;
@@ -745,24 +764,55 @@ final class AccountHelper
 
     /**
      * Merge values into the stored activation; a null value removes the key.
-     * Read, merge and write happen in one transaction with the row locked, so
-     * two requests can't drop each other's values. Throws when the database
-     * refuses, so a caller never drops the old copy.
+     * Read, merge and write happen in one transaction (a savepoint when the
+     * caller already has one) with the row locked, so two requests can't drop
+     * each other's values. Throws when the database refuses, so a caller never
+     * drops the old copy.
      *
-     * @param   array<string, mixed>  $values     Values to set.
-     * @param   boolean               $keepFilled  Empty values don't replace filled ones (moving old params).
+     * @param   array<string, mixed>  $values             Values to set.
+     * @param   boolean               $keepFilled         Empty values don't replace filled ones (moving old params).
+     * @param   boolean               $replaceUnreadable  A row that won't decode is replaced instead of refused
+     *                                                    (removing the whole activation).
+     * @param   callable|null         $alsoDo             Runs inside the same transaction before it commits.
      *
      * @return  void
      *
      * @since   0.2.1
      */
-    private static function saveAccount(array $values, bool $keepFilled = false): void
+    private static function saveAccount(array $values, bool $keepFilled = false, bool $replaceUnreadable = false, ?callable $alsoDo = null): void
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $db->transactionStart();
+        $db      = Factory::getContainer()->get(DatabaseInterface::class);
+        $key     = self::ACCOUNT_KEY;
+        $fetched = Factory::getDate()->toSql();
+        $empty   = '{}';
+
+        // Make sure the row exists first, so FOR UPDATE always locks a real row
+        // (a missing row takes no lock under READ COMMITTED, and two first
+        // writes could deadlock on gap locks under REPEATABLE READ).
+        $db->setQuery(
+            $db->createQuery()
+                ->setQuery(
+                    'INSERT IGNORE INTO ' . $db->quoteName('#__csextensionmanager_cache')
+                    . ' (' . implode(', ', $db->quoteName(['cache_key', 'fetched', 'data'])) . ')'
+                    . ' VALUES (:key, :fetched, :data)'
+                )
+                ->bind(':key', $key)
+                ->bind(':fetched', $fetched)
+                ->bind(':data', $empty)
+        )->execute();
+
+        $db->transactionStart(true);
 
         try {
-            $data = self::readAccountStrict($db, true);
+            try {
+                $data = self::readAccountStrict($db, true);
+            } catch (\UnexpectedValueException $e) {
+                if (!$replaceUnreadable) {
+                    throw $e;
+                }
+
+                $data = [];
+            }
 
             if ($keepFilled) {
                 $data = self::mergeKeepingFilled($data, $values);
@@ -776,26 +826,26 @@ final class AccountHelper
                 }
             }
 
-            $json    = (string) json_encode($data, JSON_UNESCAPED_SLASHES);
-            $fetched = Factory::getDate()->toSql();
-            $key     = self::ACCOUNT_KEY;
+            $json = json_encode((object) $data, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
-            // One statement, so a first write from two requests at once can't collide.
-            $query = $db->createQuery()
-                ->setQuery(
-                    'INSERT INTO ' . $db->quoteName('#__csextensionmanager_cache')
-                    . ' (' . implode(', ', $db->quoteName(['cache_key', 'fetched', 'data'])) . ')'
-                    . ' VALUES (:key, :fetched, :data)'
-                    . ' ON DUPLICATE KEY UPDATE ' . $db->quoteName('fetched') . ' = VALUES(' . $db->quoteName('fetched') . '), '
-                    . $db->quoteName('data') . ' = VALUES(' . $db->quoteName('data') . ')'
-                )
-                ->bind(':key', $key)
-                ->bind(':fetched', $fetched)
-                ->bind(':data', $json);
-            $db->setQuery($query)->execute();
-            $db->transactionCommit();
+            $db->setQuery(
+                $db->createQuery()
+                    ->update($db->quoteName('#__csextensionmanager_cache'))
+                    ->set($db->quoteName('fetched') . ' = :fetched')
+                    ->set($db->quoteName('data') . ' = :data')
+                    ->where($db->quoteName('cache_key') . ' = :key')
+                    ->bind(':key', $key)
+                    ->bind(':fetched', $fetched)
+                    ->bind(':data', $json)
+            )->execute();
+
+            if ($alsoDo !== null) {
+                $alsoDo();
+            }
+
+            $db->transactionCommit(true);
         } catch (\Throwable $e) {
-            $db->transactionRollback();
+            $db->transactionRollback(true);
 
             throw $e;
         }

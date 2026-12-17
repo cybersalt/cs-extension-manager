@@ -51,9 +51,10 @@ final class DownloadidField extends PasswordField
 
         $html = parent::getInput();
 
-        // savedManualTail() has just tried to move the activation out of the
-        // params; if it's still there, a save here would drop it.
-        if (ParamsHelper::get()->exists('account_installation_id')) {
+        // savedManualTail() has just tried to move the activation (and a pasted
+        // ID) out of the params; if anything real is still there, a save here
+        // would drop it.
+        if (self::somethingLeft()) {
             $html .= '<div class="alert alert-warning small mt-2 mb-0">'
                 . htmlspecialchars(Text::_('COM_CSEXTENSIONMANAGER_FIELD_ACCOUNT_NOT_MOVED'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
                 . '</div>';
@@ -66,6 +67,30 @@ final class DownloadidField extends PasswordField
         }
 
         return $html;
+    }
+
+    /**
+     * Is a filled activation value or pasted ID still waiting in the params?
+     *
+     * @return  boolean
+     *
+     * @since   0.2.1
+     */
+    private static function somethingLeft(): bool
+    {
+        try {
+            $moved = AccountHelper::paramsToMove(ParamsHelper::get()->toArray());
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        foreach ($moved['values'] ?? [] as $value) {
+            if ($value !== '' && $value !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

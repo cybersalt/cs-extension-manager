@@ -261,11 +261,11 @@ final class InstallHelper
      * @param   int     $id    The installed extension's id.
      * @param   string  $type  Its type.
      *
-     * @return  array<int, int>  extension_id => enabled.
+     * @return  array<int, int>|null  extension_id => enabled; null when it couldn't be read.
      *
      * @since   0.2.1
      */
-    private static function switchStates(int $id, string $type): array
+    private static function switchStates(int $id, string $type): ?array
     {
         try {
             $db    = Factory::getContainer()->get(DatabaseInterface::class);
@@ -288,7 +288,9 @@ final class InstallHelper
 
             return $states;
         } catch (\Throwable $e) {
-            return [];
+            Log::add('Extensions Manager: on/off check before an update failed: ' . $e->getMessage(), Log::WARNING, 'csextensionmanager');
+
+            return null;
         }
     }
 
@@ -326,14 +328,18 @@ final class InstallHelper
     /**
      * Switch back off whatever the install scripts switched on.
      *
-     * @param   array<int, int>  $before  switchStates() from before the install.
+     * @param   array<int, int>|null  $before  switchStates() from before the install (null: it failed).
      *
      * @return  array<int, array{ok: bool, element: string, title: string, message: string}>  One entry per row (or one failure).
      *
      * @since   0.2.1
      */
-    private static function keepSwitchedOff(array $before): array
+    private static function keepSwitchedOff(?array $before): array
     {
+        if ($before === null) {
+            return [['ok' => false, 'element' => '', 'title' => '', 'message' => Text::_('COM_CSEXTENSIONMANAGER_LOG_KEPT_OFF_FAILED')]];
+        }
+
         if (!\in_array(0, $before, true)) {
             return [];
         }

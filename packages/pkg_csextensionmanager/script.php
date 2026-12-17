@@ -95,6 +95,7 @@ return new class () implements InstallerScriptInterface {
         );
 
         $ns = 'Cybersalt\\Component\\Csextensionmanager\\Administrator\\Helper\\';
+        $oldClasses = false;
 
         if ($type !== 'update') {
             foreach (['installer', 'quickicon', 'task'] as $folder) {
@@ -115,10 +116,11 @@ return new class () implements InstallerScriptInterface {
             // When the manager updates itself (or Joomla's updater asked it for the
             // download ID) its old classes are already loaded in this request, so
             // the same move is done with plain queries.
-            $this->safely(function () use ($ns, $db) {
+            $this->safely(function () use ($ns, $db, &$oldClasses) {
                 if (method_exists($ns . 'AccountHelper', 'absorbParams')) {
                     ($ns . 'AccountHelper')::absorbParams();
                 } else {
+                    $oldClasses = true;
                     $this->moveAccountParams($db);
                 }
             });
@@ -126,11 +128,17 @@ return new class () implements InstallerScriptInterface {
 
         // Put whatever download ID the site already has (e.g. MCP for J's)
         // onto the Cybersalt update sites, including the one just installed.
+        // Not with the old classes still loaded: they'd read the params the move
+        // just emptied. An update keeps the update site rows as they were, and
+        // the next install or "Put the ID on all update sites" syncs them.
         $mcpforj = false;
-        $this->safely(function () use (&$mcpforj, $ns) {
+        $this->safely(function () use (&$mcpforj, $ns, $oldClasses) {
             $helper  = $ns . 'AccountHelper';
             $mcpforj = $helper::getSource() === $helper::SOURCE_MCPFORJ;
-            $helper::syncUpdateSites();
+
+            if (!$oldClasses) {
+                $helper::syncUpdateSites();
+            }
         });
 
         $emailsOn = true;
@@ -221,9 +229,11 @@ return new class () implements InstallerScriptInterface {
     }
 
     /**
-     * 0.1.2 renamed "Cybersalt Extension Manager" to "Cybersalt Extensions Manager".
-     * Joomla keeps the update site name and our task title as first saved, so
-     * swap the old name in those two places.
+     * 0.2.1: move the site activation and a pasted download ID out of the
+     * component params into #__csextensionmanager_cache (key account.v1), in
+     * one transaction. Plain queries, for when an older AccountHelper is
+     * already loaded in this request. Keep in step with
+     * AccountHelper::paramsToMove() / mergeKeepingFilled() / saveAccount().
      */
     private function moveAccountParams(DatabaseInterface $db): void
     {
@@ -235,20 +245,20 @@ return new class () implements InstallerScriptInterface {
             . ' AND ' . $db->quoteName('element') . ' = ' . $db->quote('com_csextensionmanager');
         $params = json_decode((string) $db->setQuery(
             $db->createQuery()->select($db->quoteName('params'))->from($db->quoteName('#__extensions'))->where($where)
-        )->loadResult(), true);
+        )->loadResult());
 
-        if (!\is_array($params)) {
+        if (!\is_object($params)) {
             return;
         }
 
         $values = [];
 
         foreach ($fields as $field) {
-            if (!\array_key_exists('account_' . $field, $params)) {
+            if (!property_exists($params, 'account_' . $field)) {
                 continue;
             }
 
-            $value = $params['account_' . $field];
+            $value = $params->{'account_' . $field};
 
             if ($field === 'entitled') {
                 $list  = \is_array($value) ? $value : json_decode((string) $value, true);
@@ -258,10 +268,10 @@ return new class () implements InstallerScriptInterface {
             }
 
             $values[$field] = $value;
-            unset($params['account_' . $field]);
+            unset($params->{'account_' . $field});
         }
 
-        $manual = isset($params['download_id']) && \is_scalar($params['download_id']) ? trim((string) $params['download_id']) : '';
+        $manual = isset($params->download_id) && \is_scalar($params->download_id) ? trim((string) $params->download_id) : '';
 
         if ($manual !== '') {
             $values['manual'] = $manual;
@@ -271,10 +281,21 @@ return new class () implements InstallerScriptInterface {
             return;
         }
 
-        unset($params['download_id']);
+        unset($params->download_id);
 
-        $key = 'account.v1';
-        $db->transactionStart();
+        $key     = 'account.v1';
+        $fetched = Factory::getDate()->toSql();
+        $empty   = '{}';
+
+        // The row exists before it's locked (see AccountHelper::saveAccount()).
+        $db->setQuery(
+            $db->createQuery()->setQuery(
+                'INSERT IGNORE INTO ' . $db->quoteName('#__csextensionmanager_cache')
+                . ' (' . implode(', ', $db->quoteName(['cache_key', 'fetched', 'data'])) . ') VALUES (:key, :fetched, :data)'
+            )->bind(':key', $key)->bind(':fetched', $fetched)->bind(':data', $empty)
+        )->execute();
+
+        $db->transactionStart(true);
 
         try {
             $raw = $db->setQuery(
@@ -284,7 +305,7 @@ return new class () implements InstallerScriptInterface {
             $row = $raw === null ? [] : json_decode((string) $raw, true);
 
             if (!\is_array($row)) {
-                throw new \RuntimeException('Stored activation unreadable');
+                throw new \UnexpectedValueException('Stored activation unreadable');
             }
 
             // An empty value never replaces a filled one.
@@ -296,30 +317,34 @@ return new class () implements InstallerScriptInterface {
                 $row[$name] = $value;
             }
 
-            $json    = (string) json_encode($row, JSON_UNESCAPED_SLASHES);
-            $fetched = Factory::getDate()->toSql();
-            $query   = $db->createQuery()->setQuery(
-                'INSERT INTO ' . $db->quoteName('#__csextensionmanager_cache')
-                . ' (' . implode(', ', $db->quoteName(['cache_key', 'fetched', 'data'])) . ') VALUES (:key, :fetched, :data)'
-                . ' ON DUPLICATE KEY UPDATE ' . $db->quoteName('fetched') . ' = VALUES(' . $db->quoteName('fetched') . '), '
-                . $db->quoteName('data') . ' = VALUES(' . $db->quoteName('data') . ')'
-            )->bind(':key', $key)->bind(':fetched', $fetched)->bind(':data', $json);
-            $db->setQuery($query)->execute();
+            $json = json_encode((object) $row, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            $db->setQuery(
+                $db->createQuery()->update($db->quoteName('#__csextensionmanager_cache'))
+                    ->set($db->quoteName('fetched') . ' = :fetched')
+                    ->set($db->quoteName('data') . ' = :data')
+                    ->where($db->quoteName('cache_key') . ' = :key')
+                    ->bind(':key', $key)->bind(':fetched', $fetched)->bind(':data', $json)
+            )->execute();
 
-            $paramsJson = (string) json_encode((object) $params);
+            $paramsJson = json_encode($params, JSON_THROW_ON_ERROR);
             $db->setQuery(
                 $db->createQuery()->update($db->quoteName('#__extensions'))
                     ->set($db->quoteName('params') . ' = :params')->where($where)->bind(':params', $paramsJson)
             )->execute();
 
-            $db->transactionCommit();
+            $db->transactionCommit(true);
         } catch (\Throwable $e) {
-            $db->transactionRollback();
+            $db->transactionRollback(true);
 
             throw $e;
         }
     }
 
+    /**
+     * 0.1.2 renamed "Cybersalt Extension Manager" to "Cybersalt Extensions Manager".
+     * Joomla keeps the update site name and our task title as first saved, so
+     * swap the old name in those two places.
+     */
     private function renameStoredTitles(DatabaseInterface $db): void
     {
         $old = 'Cybersalt Extension Manager';
